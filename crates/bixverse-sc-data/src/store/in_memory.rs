@@ -527,6 +527,23 @@ impl SingleCellReading for InMemorySparseReader<'_> {
             .collect()
     }
 
+    /// Read a single cell by index
+    ///
+    /// Direct, so a caller already inside a rayon loop over cells does not
+    /// pay a nested one-element parallel read.
+    ///
+    /// ### Params
+    ///
+    /// * `index` - Cell index
+    ///
+    /// ### Returns
+    ///
+    /// The [CsrCellChunk], or [`ScDataErrors::ReaderModeMismatch`] in
+    /// gene-major mode.
+    fn read_cell(&self, index: usize) -> Result<CsrCellChunk, ScDataErrors> {
+        self.cell_chunk(index)
+    }
+
     /// Read a batch of cells straight into CSR
     ///
     /// Slices the CSR twin directly, so no chunk is built.

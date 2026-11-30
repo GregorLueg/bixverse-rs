@@ -2461,6 +2461,35 @@ impl SingleCellReading for ParallelSparseReader {
             .collect()
     }
 
+    /// Read a single cell by index
+    ///
+    /// Direct, so a caller already inside a rayon loop over cells does not
+    /// pay a nested one-element parallel read. Skips the prefetch, which
+    /// only fires above [`PREFETCH_MIN_BYTES`].
+    ///
+    /// ### Params
+    ///
+    /// * `index` - Cell index
+    ///
+    /// ### Returns
+    ///
+    /// The `CsrCellChunk` of this cell.
+    fn read_cell(&self, index: usize) -> Result<CsrCellChunk, ScDataErrors> {
+        if !self.is_cell_based() {
+            return Err(ScDataErrors::ReaderModeMismatch {
+                actual: "gene-based",
+                requested: "cell-based",
+            });
+        }
+
+        if self.is_v4() {
+            let (chunk, _) = self.locate_chunk(index)?;
+            return v4_cell_chunk(chunk, &self.v4_ctx(), &mut V4Decoded::default());
+        }
+
+        CsrCellChunk::read_from_buffer(&self.decompress_chunk(index)?)
+    }
+
     /// Read a batch of cells straight into CSR
     ///
     /// Decompresses each cell into the worker's scratch buffer and appends

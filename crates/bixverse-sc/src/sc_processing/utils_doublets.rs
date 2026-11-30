@@ -11,6 +11,7 @@ use crate::prelude::*;
 use bixverse_core::core::math::pca_svd::*;
 use bixverse_core::core::math::sparse::sparse_svd_lanczos;
 use bixverse_core::core::math::{MAX_OVERSAMPLING_SINGLE_CELL, N_POWER_ITERS_SINGLE_CELL};
+use bixverse_sc_data::store::chunk::keep_set_index_map;
 
 /// Genes read per batch while streaming gene chunks for doublet scoring.
 const GENE_BATCH_SIZE: usize = 1000;
@@ -1160,6 +1161,30 @@ fn select_by_cluster_roundrobin(
     result
 }
 
+/// Dense cell map for filtering gene chunks to `cells_to_keep`.
+///
+/// Goes through the `IndexSet` so duplicates resolve as in
+/// [`CscGeneChunk::filter_selected_cells`].
+///
+/// ### Params
+///
+/// * `cells_to_keep` - Cells to keep, in output row order
+/// * `n_total_cells` - Cells in the store
+///
+/// ### Returns
+///
+/// The map, or `None` when `cells_to_keep` is every cell in store order and
+/// the filter would be the identity.
+fn keep_cells_map(cells_to_keep: &[usize], n_total_cells: usize) -> Option<Vec<u32>> {
+    let identity = cells_to_keep.len() == n_total_cells
+        && cells_to_keep.iter().enumerate().all(|(i, &c)| i == c);
+    if identity {
+        return None;
+    }
+    let cell_set: IndexSet<u32> = cells_to_keep.iter().map(|&x| x as u32).collect();
+    Some(keep_set_index_map(&cell_set))
+}
+
 /// Per-cluster round-robin selection matching R's selFeatures.
 ///
 /// A streaming version of the HVG.
@@ -1191,7 +1216,7 @@ pub fn select_top_genes_streaming<S: SingleCellReading>(
         return Ok((0..n_top).collect());
     }
 
-    let cell_set: IndexSet<u32> = cells_to_keep.iter().map(|&x| x as u32).collect();
+    let cell_map = keep_cells_map(cells_to_keep, reader.dims().total_cells);
 
     // resolve cluster setup. Single cluster -> overall-mean path.
     let cluster_setup: Option<(&[usize], FxHashMap<usize, usize>, usize)> = match clusters {
@@ -1235,10 +1260,12 @@ pub fn select_top_genes_streaming<S: SingleCellReading>(
         let start = batch_idx * GENE_BATCH_SIZE;
         let end = ((batch_idx + 1) * GENE_BATCH_SIZE).min(n_total_genes);
         let gene_indices: Vec<usize> = (start..end).collect();
-        let mut gene_chunks = reader.read_gene_parallel(&gene_indices)?;
-        gene_chunks.par_iter_mut().for_each(|chunk| {
-            chunk.filter_selected_cells(&cell_set);
-        });
+        let mut gene_chunks = reader.read_gene_parallel_raw(&gene_indices)?;
+        if let Some(map) = &cell_map {
+            gene_chunks
+                .par_iter_mut()
+                .for_each(|chunk| chunk.filter_selected_cells_dense(map));
+        }
 
         if let Some((labels, cluster_idx, n_clusters)) = &cluster_setup {
             let batch_sums: Vec<Vec<f64>> = gene_chunks
@@ -1441,13 +1468,14 @@ pub fn select_top_genes<S: SingleCellReading>(
         return Ok((0..n_top).collect());
     }
 
-    let cell_set: IndexSet<u32> = cells_to_keep.iter().map(|&x| x as u32).collect();
     let all_indices: Vec<usize> = (0..n_total_genes).collect();
-    let mut gene_chunks: Vec<CscGeneChunk> = reader.read_gene_parallel(&all_indices)?;
+    let mut gene_chunks: Vec<CscGeneChunk> = reader.read_gene_parallel_raw(&all_indices)?;
 
-    gene_chunks.par_iter_mut().for_each(|chunk| {
-        chunk.filter_selected_cells(&cell_set);
-    });
+    if let Some(map) = keep_cells_map(cells_to_keep, reader.dims().total_cells) {
+        gene_chunks
+            .par_iter_mut()
+            .for_each(|chunk| chunk.filter_selected_cells_dense(&map));
+    }
 
     match clusters {
         None => Ok(select_by_overall_mean(
