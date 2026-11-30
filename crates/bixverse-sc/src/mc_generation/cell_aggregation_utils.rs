@@ -390,7 +390,7 @@ pub fn get_pseudo_bulked_counts_sparse<S: SingleCellReading>(
 ///
 /// The twin of [get_pseudo_bulked_counts_dense], which reads cell chunks and
 /// therefore needs a cell-major store and always sweeps every gene. This one
-/// reads gene chunks, so it runs on an [bixverse_sc_data::store::in_memory::InMemorySparseReader]
+/// reads gene chunks, so it runs on an [bixverse_sc_data::store::in_memory::InMemoryCounts]
 /// as happily as on a file, and it only touches the genes asked for. Both
 /// matter to anything that has already narrowed down to a signature.
 ///
@@ -528,7 +528,7 @@ pub fn pseudo_bulk_genes_dense<S: SingleCellReading>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+    use bixverse_sc_data::store::in_memory::InMemoryCounts;
 
     //////////////////////
     // Index remapping //
@@ -661,7 +661,8 @@ mod tests {
     #[test]
     fn test_pseudo_bulk_genes_dense_raw_sums() {
         let matrix = tiny_csc();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let groups = vec![vec![0usize, 1, 2], vec![3usize, 4, 5]];
 
         let out =
@@ -688,7 +689,8 @@ mod tests {
     #[test]
     fn test_pseudo_bulk_genes_dense_norm_averages_over_zeros() {
         let matrix = tiny_csc();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let groups = vec![vec![0usize, 1, 2], vec![3usize, 4, 5]];
 
         let out =
@@ -706,7 +708,8 @@ mod tests {
     #[test]
     fn test_pseudo_bulk_genes_dense_honours_gene_order() {
         let matrix = tiny_csc();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let groups = vec![vec![0usize, 1, 2], vec![3usize, 4, 5]];
 
         let out = pseudo_bulk_genes_dense(&reader, &[2, 0], &groups, PseudoBulk::Raw, 0).unwrap();
@@ -720,7 +723,8 @@ mod tests {
     #[test]
     fn test_pseudo_bulk_genes_dense_allows_overlapping_groups() {
         let matrix = tiny_csc();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let groups = vec![vec![0usize, 1], vec![1usize, 3]];
 
         let out = pseudo_bulk_genes_dense(&reader, &[0], &groups, PseudoBulk::Raw, 0).unwrap();
@@ -732,7 +736,8 @@ mod tests {
     #[test]
     fn test_pseudo_bulk_genes_dense_rejects_bad_groups() {
         let matrix = tiny_csc();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         // Cell index past the end of the store.
         let bad = vec![vec![0usize, 99]];
         assert!(pseudo_bulk_genes_dense(&reader, &[0], &bad, PseudoBulk::Raw, 0).is_err());

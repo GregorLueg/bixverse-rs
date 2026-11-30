@@ -138,7 +138,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+    use bixverse_sc_data::store::in_memory::InMemoryCounts;
     use cubecl::wgpu::WgpuDevice;
 
     /// Synthetic CSC (cells x genes), rank-4 signal plus LCG noise, `data_2`
@@ -185,7 +185,8 @@ mod tests {
         }
         // 300 genes keeps the operator above the dense fallback.
         let matrix = synthetic_store(500, 300);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..500).collect();
         let genes: Vec<usize> = (0..300).collect();
         let n_pcs = 4;

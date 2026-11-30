@@ -492,8 +492,16 @@ pub fn run_scrublet_on_store(
     let gene_reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = gene_reader.dims().total_cells;
     match CellSubset::load(f_path_cell, cell_indices, n_total, verbose > 0)? {
-        Some(sub) => Scrublet::new(&sub.reader()?, &sub.cell_reader()?, params, &sub.local)
-            .run_scrublet(streaming, seed, verbose, return_combined_pca, return_pairs),
+        Some(sub) => {
+            let counts = sub.counts()?;
+            Scrublet::new(&counts.genes(), &counts.cells(), params, &sub.local).run_scrublet(
+                streaming,
+                seed,
+                verbose,
+                return_combined_pca,
+                return_pairs,
+            )
+        }
         None => {
             let cell_reader = ParallelSparseReader::new(f_path_cell)?;
             Scrublet::new(&gene_reader, &cell_reader, params, cell_indices).run_scrublet(

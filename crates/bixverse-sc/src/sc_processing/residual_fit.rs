@@ -7,7 +7,6 @@
 //! matching [`ResidualSource`] for the downstream steps. Small selections are
 //! read into memory first ([`CellSubset`]), as the HVG entry points do.
 
-use std::borrow::Cow;
 use std::path::Path;
 
 use crate::prelude::*;
@@ -24,7 +23,7 @@ use crate::sc_processing::sctransform::residuals::SctResiduals;
 use crate::sc_processing::sctransform::stream::{
     SctGroupedFit, SctStreamOpts, fit_sctransform, fit_sctransform_grouped, sct_corrected_counts,
 };
-use bixverse_sc_data::store::in_memory::{CellSubset, InMemorySparseReader};
+use bixverse_sc_data::store::in_memory::{CellSubset, InMemoryCounts};
 
 ///////////
 // Types //
@@ -324,15 +323,18 @@ pub fn fit_residuals_on_store(
             let log10_umi: Vec<f64> = library_sizes.iter().map(|&s| s.log10()).collect();
 
             let fit = match &subset {
-                Some(sub) => fit_sct_on_reader(
-                    &sub.reader()?,
-                    &sub.local,
-                    groups,
-                    &library_sizes,
-                    &covariates,
-                    &sct_params,
-                    opts,
-                )?,
+                Some(sub) => {
+                    let counts = sub.counts()?;
+                    fit_sct_on_reader(
+                        &counts.genes(),
+                        &sub.local,
+                        groups,
+                        &library_sizes,
+                        &covariates,
+                        &sct_params,
+                        opts,
+                    )?
+                }
                 None => fit_sct_on_reader(
                     &gene_reader,
                     cell_set,
@@ -351,14 +353,17 @@ pub fn fit_residuals_on_store(
         }
         ResidualParams::Apr(apr_params) => {
             let fit = match &subset {
-                Some(sub) => fit_apr_on_readers(
-                    &sub.reader()?,
-                    &sub.cell_reader()?,
-                    &sub.local,
-                    groups,
-                    &apr_params,
-                    opts,
-                )?,
+                Some(sub) => {
+                    let counts = sub.counts()?;
+                    fit_apr_on_readers(
+                        &counts.genes(),
+                        &counts.cells(),
+                        &sub.local,
+                        groups,
+                        &apr_params,
+                        opts,
+                    )?
+                }
                 None => fit_apr_on_readers(
                     &gene_reader,
                     &cell_reader,
@@ -419,7 +424,8 @@ pub fn residual_variance_on_store(
     let reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = reader.dims().total_cells;
     let subset = CellSubset::load(f_path_cell, cell_set, n_total, opts.verbose > 0)?;
-    let in_memory = subset.as_ref().map(CellSubset::reader).transpose()?;
+    let counts = subset.as_ref().map(CellSubset::counts).transpose()?;
+    let in_memory = counts.as_ref().map(InMemoryCounts::genes);
 
     fit.with_source(|source| {
         let variance = match (&subset, &in_memory) {
@@ -469,7 +475,8 @@ pub fn pca_residuals_on_store(
     let reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = reader.dims().total_cells;
     let subset = CellSubset::load(f_path_cell, cell_set, n_total, verbose > 0)?;
-    let in_memory = subset.as_ref().map(CellSubset::reader).transpose()?;
+    let counts = subset.as_ref().map(CellSubset::counts).transpose()?;
+    let in_memory = counts.as_ref().map(InMemoryCounts::genes);
 
     let (scores, loadings, s, _) = fit.with_source(|source| match (&subset, &in_memory) {
         (Some(sub), Some(mem)) => pca_on_sc_residuals(
@@ -538,24 +545,6 @@ pub fn sct_corrected_counts_on_store<P: AsRef<Path>>(
 // In memory //
 ///////////////
 
-/// The same counts, CSC over (cells, genes), as [`InMemorySparseReader`]
-/// wants them.
-///
-/// ### Params
-///
-/// * `counts` - Raw counts in `data`, CSR or CSC over (cells, genes)
-///
-/// ### Returns
-///
-/// The CSC layout, borrowed when it already is one.
-fn as_csc(counts: &CompressedSparseData2<u32, f32>) -> Cow<'_, CompressedSparseData2<u32, f32>> {
-    if counts.cs_type.is_csc() {
-        Cow::Borrowed(counts)
-    } else {
-        Cow::Owned(counts.transform())
-    }
-}
-
 /// Fit a residual model over an in-memory count matrix, e.g. meta cells.
 ///
 /// The in-memory twin of [`fit_residuals_on_store`]: every row is a fitted
@@ -583,10 +572,10 @@ pub fn fit_residuals_in_memory(
     params: ResidualParams,
     opts: SctStreamOpts,
 ) -> Result<ResidualFit, ScErrors> {
-    let csc = as_csc(counts);
-    let n_cells = csc.shape.0;
+    let n_cells = counts.shape.0;
     let cell_set: Vec<usize> = (0..n_cells).collect();
-    let gene_reader = InMemorySparseReader::new(&csc, None)?;
+    let in_memory = InMemoryCounts::from_sparse(counts, None)?;
+    let gene_reader = in_memory.genes();
 
     let model = match params {
         ResidualParams::Sct(sct_params) => {
@@ -613,12 +602,9 @@ pub fn fit_residuals_in_memory(
             }
         }
         ResidualParams::Apr(apr_params) => {
-            // the analytic Pearson fit sums each cell over its group's retained
-            // genes, which a gene-major sweep cannot answer
-            let cell_reader = InMemorySparseReader::new_cell_major(&csc, None)?;
             let fit = fit_apr_on_readers(
                 &gene_reader,
-                &cell_reader,
+                &in_memory.cells(),
                 &cell_set,
                 groups,
                 &apr_params,
@@ -655,10 +641,10 @@ pub fn residual_variance_in_memory(
     n_hvg: usize,
     opts: SctStreamOpts,
 ) -> Result<ResidualVarianceRes, ScErrors> {
-    let csc = as_csc(counts);
-    let cell_set: Vec<usize> = (0..csc.shape.0).collect();
+    let cell_set: Vec<usize> = (0..counts.shape.0).collect();
     fit.check_cells(&cell_set)?;
-    let reader = InMemorySparseReader::new(&csc, None)?;
+    let in_memory = InMemoryCounts::from_sparse(counts, None)?;
+    let reader = in_memory.genes();
     fit.with_source(|source| {
         let variance = residual_variance(&reader, source, &cell_set, opts)?;
         let hvg = select_residual_hvg(&variance, source.genes(), n_hvg)?;
@@ -697,10 +683,10 @@ pub fn pca_residuals_in_memory(
     seed: usize,
     verbose: usize,
 ) -> SingleCellPcaRes {
-    let csc = as_csc(counts);
-    let cell_set: Vec<usize> = (0..csc.shape.0).collect();
+    let cell_set: Vec<usize> = (0..counts.shape.0).collect();
     fit.check_cells(&cell_set)?;
-    let reader = InMemorySparseReader::new(&csc, None)?;
+    let in_memory = InMemoryCounts::from_sparse(counts, None)?;
+    let reader = in_memory.genes();
     let (scores, loadings, s, _) = fit.with_source(|source| {
         pca_on_sc_residuals(
             &reader,

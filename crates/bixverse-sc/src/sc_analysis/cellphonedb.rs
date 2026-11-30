@@ -768,7 +768,7 @@ where
 mod tests {
     use super::*;
     use approx::assert_relative_eq;
-    use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+    use bixverse_sc_data::store::in_memory::InMemoryCounts;
     use rand::prelude::*;
 
     /// CSC (cells, genes) from dense columns, norm values in `data_2`.
@@ -835,7 +835,8 @@ mod tests {
             vec![3.0, 1.0, 0.0, 0.0],
         ];
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[2, 2]);
         let inter = vec![LrInteraction {
             partner_a: vec![0, 1],
@@ -858,7 +859,8 @@ mod tests {
         let mut col = vec![0.0; 10];
         col[3] = 1.0;
         let matrix = csc_from_columns(&[col.clone(), col]);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[10]);
         let inter = vec![LrInteraction {
             partner_a: vec![0],
@@ -876,7 +878,8 @@ mod tests {
         // and a strict > never fires.
         let columns = random_columns(2, 50, 0.6, 1);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[50]);
         let inter = vec![LrInteraction {
             partner_a: vec![0],
@@ -901,7 +904,8 @@ mod tests {
             rec[n + c] = rng.random::<f32>() + 1.0;
         }
         let matrix = csc_from_columns(&[lig, rec]);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[n, n, n]);
         let inter = vec![LrInteraction {
             partner_a: vec![0],
@@ -921,7 +925,8 @@ mod tests {
     fn test_cpdb_reproducible_and_thread_independent() {
         let columns = random_columns(6, 300, 0.3, 11);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[90, 60, 100, 50]);
         let inter = vec![
             LrInteraction {
@@ -965,7 +970,8 @@ mod tests {
     fn test_cpdb_means_match_dense_reference() {
         let columns = random_columns(3, 120, 0.4, 21);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let sizes = [30, 50, 40];
         let clusters = contiguous_clusters(&sizes);
         let inter = vec![LrInteraction {
@@ -991,7 +997,8 @@ mod tests {
     fn test_cpdb_deg_gate() {
         let columns = random_columns(3, 60, 0.8, 4);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[30, 30]);
         let inter = vec![LrInteraction {
             partner_a: vec![0, 1],
@@ -1009,7 +1016,8 @@ mod tests {
     fn test_cpdb_run_dispatches_the_three_methods() {
         let columns = random_columns(3, 60, 0.8, 4);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let clusters = contiguous_clusters(&[30, 30]);
         let inter = vec![LrInteraction {
             partner_a: vec![0, 1],
@@ -1067,7 +1075,8 @@ mod tests {
     fn test_cpdb_rejects_bad_inputs() {
         let columns = random_columns(2, 10, 0.5, 2);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let inter = |a: Vec<usize>| {
             vec![LrInteraction {
                 partner_a: a,

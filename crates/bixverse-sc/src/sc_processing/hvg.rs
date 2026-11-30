@@ -2459,7 +2459,10 @@ pub fn hvg_on_store(
     let reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = reader.dims().total_cells;
     match CellSubset::load(f_path_cell, cell_set, n_total, verbose > 0)? {
-        Some(sub) => hvg_on_reader(&sub.reader()?, &sub.local, params, streaming, verbose),
+        Some(sub) => {
+            let counts = sub.counts()?;
+            hvg_on_reader(&counts.genes(), &sub.local, params, streaming, verbose)
+        }
         None => hvg_on_reader(&reader, cell_set, params, streaming, verbose),
     }
 }
@@ -2495,14 +2498,17 @@ pub fn hvg_batch_aware_on_store(
     let reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = reader.dims().total_cells;
     match CellSubset::load(f_path_cell, cell_set, n_total, verbose > 0)? {
-        Some(sub) => hvg_batch_aware_on_reader(
-            &sub.reader()?,
-            &sub.local,
-            batch_set,
-            params,
-            streaming,
-            verbose,
-        ),
+        Some(sub) => {
+            let counts = sub.counts()?;
+            hvg_batch_aware_on_reader(
+                &counts.genes(),
+                &sub.local,
+                batch_set,
+                params,
+                streaming,
+                verbose,
+            )
+        }
         None => hvg_batch_aware_on_reader(&reader, cell_set, batch_set, params, streaming, verbose),
     }
 }

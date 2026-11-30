@@ -431,7 +431,7 @@ fn compute_cell_complexity<S: SingleCellReading>(
     let results: Vec<(u32, u32)> = cells_to_keep
         .par_iter()
         .map(|&cell_idx| -> Result<(u32, u32), ScErrors> {
-            let chunk = reader.read_cell(cell_idx)?;
+            let chunk = reader.read_cell_raw(cell_idx)?;
             let mut n_feat = 0u32;
             let mut n_above2 = 0u32;
             for (i, &gene_idx) in chunk.indices.iter().enumerate() {
@@ -669,7 +669,7 @@ pub fn pca_combined<S: SingleCellReading>(
 
     // fill observed rows
     for (row, &cell_idx) in cells_to_keep.iter().enumerate() {
-        let chunk = reader.read_cell(cell_idx)?;
+        let chunk = reader.read_cell_raw(cell_idx)?;
         let lib = hvg_library_sizes[row] as f64;
         for (i, &gene_idx) in chunk.indices.iter().enumerate() {
             let gi = gene_idx as usize;
@@ -1826,8 +1826,11 @@ pub fn run_scdblfinder_on_store(
     let gene_reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = gene_reader.dims().total_cells;
     match CellSubset::load(f_path_cell, cell_indices, n_total, verbose > 0)? {
-        Some(sub) => ScDblFinder::new(&sub.reader()?, &sub.cell_reader()?, params, &sub.local)
-            .run(seed, streaming, verbose),
+        Some(sub) => {
+            let counts = sub.counts()?;
+            ScDblFinder::new(&counts.genes(), &counts.cells(), params, &sub.local)
+                .run(seed, streaming, verbose)
+        }
         None => {
             let cell_reader = ParallelSparseReader::new(f_path_cell)?;
             ScDblFinder::new(&gene_reader, &cell_reader, params, cell_indices)

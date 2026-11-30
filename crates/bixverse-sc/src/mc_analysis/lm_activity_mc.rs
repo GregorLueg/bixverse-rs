@@ -2,10 +2,8 @@
 //! Badia-i-Mompel, et al., Bioinform. Adv., 2022.
 //!
 //! Twin of [`crate::sc_analysis::lm_activity`] that walks the CSR rows of an
-//! in-memory metacell matrix directly, since
-//! [`InMemorySparseReader`](bixverse_sc_data::store::in_memory::InMemorySparseReader)
-//! only serves the gene-major view. This also keeps the normalised layer at
-//! f32 instead of the f16 the disk chunks carry.
+//! in-memory metacell matrix directly. This keeps the normalised layer at f32
+//! instead of the f16 the disk chunks carry.
 
 use faer::Mat;
 use std::borrow::Cow;

@@ -196,7 +196,7 @@ pub fn compute_hvg_library_sizes<S: SingleCellReading>(
     cells_to_keep
         .par_iter()
         .map(|&cell_idx| -> Result<usize, ScErrors> {
-            let chunk = reader.read_cell(cell_idx)?;
+            let chunk = reader.read_cell_raw(cell_idx)?;
             Ok(chunk
                 .indices
                 .iter()
@@ -906,8 +906,8 @@ pub fn simulate_from_pairs<S: SingleCellReading>(
         .par_iter()
         .enumerate()
         .map(|(doublet_idx, &(pos_i, pos_j))| {
-            let cell1 = reader.read_cell(cells_to_keep[pos_i])?;
-            let cell2 = reader.read_cell(cells_to_keep[pos_j])?;
+            let cell1 = reader.read_cell_raw(cells_to_keep[pos_i])?;
+            let cell2 = reader.read_cell_raw(cells_to_keep[pos_j])?;
 
             let hvg_combined_lib_size = hvg_library_sizes[pos_i] + hvg_library_sizes[pos_j];
 
@@ -1812,8 +1812,8 @@ pub fn simulate_doublets_scdbl<S: SingleCellReading>(
         .into_par_iter()
         .map(|di| -> Result<(CsrCellChunk, usize), ScErrors> {
             let (pos_a, pos_b) = pairs[di];
-            let cell_a = reader.read_cell(cells_to_keep[pos_a])?;
-            let cell_b = reader.read_cell(cells_to_keep[pos_b])?;
+            let cell_a = reader.read_cell_raw(cells_to_keep[pos_a])?;
+            let cell_b = reader.read_cell_raw(cells_to_keep[pos_b])?;
             let mut dense_a = vec![0u32; n_hvg];
             let mut dense_b = vec![0u32; n_hvg];
             for (i, &gene_idx) in cell_a.indices.iter().enumerate() {

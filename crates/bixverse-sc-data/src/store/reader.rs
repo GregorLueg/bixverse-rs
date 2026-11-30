@@ -247,6 +247,22 @@ pub trait SingleCellReading: Send + Sync {
             .ok_or(ScDataErrors::ChunkIndexNotFound(index))
     }
 
+    /// Read a single cell for consumers of the raw counts and indices only.
+    ///
+    /// `data_norm` may come back empty, so only use it when the consumer never
+    /// touches that layer. The default reads both layers.
+    ///
+    /// ### Params
+    ///
+    /// * `index` - Cell index
+    ///
+    /// ### Returns
+    ///
+    /// The `CsrCellChunk` of this cell.
+    fn read_cell_raw(&self, index: usize) -> Result<CsrCellChunk, ScDataErrors> {
+        self.read_cell(index)
+    }
+
     /// Read a single gene by index
     ///
     /// ### Params
@@ -2488,6 +2504,43 @@ impl SingleCellReading for ParallelSparseReader {
         }
 
         CsrCellChunk::read_from_buffer(&self.decompress_chunk(index)?)
+    }
+
+    /// Read a single cell with raw counts and indices only.
+    ///
+    /// On v4 and v5 the norm layer is neither recomputed nor converted and
+    /// `data_norm` comes back empty. v3 reads both layers, as
+    /// [`Self::read_cell`].
+    ///
+    /// ### Params
+    ///
+    /// * `index` - Cell index
+    ///
+    /// ### Returns
+    ///
+    /// The `CsrCellChunk` of this cell, with an empty `data_norm` on v4 and v5.
+    fn read_cell_raw(&self, index: usize) -> Result<CsrCellChunk, ScDataErrors> {
+        if !self.is_v4() {
+            return self.read_cell(index);
+        }
+        if !self.is_cell_based() {
+            return Err(ScDataErrors::ReaderModeMismatch {
+                actual: "gene-based",
+                requested: "cell-based",
+            });
+        }
+
+        let (chunk, _) = self.locate_chunk(index)?;
+        let mut s = V4Decoded::default();
+        let h = decode_v4(chunk, &self.v4_ctx(), true, false, &mut s)?;
+        Ok(CsrCellChunk {
+            data_raw: RawCounts::from_u32_auto(&s.raw[..h.nnz]),
+            data_norm: Vec::new(),
+            library_size: h.aux as usize,
+            indices: std::mem::take(&mut s.idx),
+            original_index: h.original_index,
+            to_keep: h.to_keep,
+        })
     }
 
     /// Read a batch of cells straight into CSR

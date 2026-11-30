@@ -111,22 +111,23 @@ fn test_cell_subset_matches_filtered_gene_read() {
     let cell_reader = ParallelSparseReader::new(cells.to_str().unwrap()).unwrap();
 
     let subset = subset();
-    let csc = read_cell_subset_csc(&cell_reader, &subset).unwrap();
-    assert_eq!(csc.shape, (subset.len(), N_GENES));
+    let csr = read_cell_subset(&cell_reader, &subset).unwrap();
+    assert_eq!(csr.shape, (subset.len(), N_GENES));
+    let in_memory = InMemoryCounts::from_sparse(&csr, cell_reader.target_size()).unwrap();
 
     let keep: indexmap::IndexSet<u32> = subset.iter().map(|&c| c as u32).collect();
     let all: Vec<usize> = (0..N_GENES).collect();
-    for chunk in gene_reader
+    let want = gene_reader
         .read_gene_parallel_filtered(&all, &keep)
-        .unwrap()
-    {
-        let g = chunk.original_index;
-        let (lo, hi) = (csc.indptr[g] as usize, csc.indptr[g + 1] as usize);
-        assert_eq!(&csc.indices[lo..hi], &chunk.indices[..]);
+        .unwrap();
+    let got = in_memory.genes().read_gene_parallel(&all).unwrap();
+    for (w, g) in want.iter().zip(&got) {
+        assert_eq!(w.indices, g.indices);
         assert_eq!(
-            csc.data[lo..hi].to_vec(),
-            chunk.data_raw.iter().collect::<Vec<u32>>()
+            w.data_raw.iter().collect::<Vec<u32>>(),
+            g.data_raw.iter().collect::<Vec<u32>>()
         );
+        assert_eq!(w.data_norm, g.data_norm);
     }
 }
 
@@ -144,8 +145,9 @@ fn test_cell_subset_hvg_and_sct_match_gene_path() {
 
     let subset = subset();
     let local: Vec<usize> = (0..subset.len()).collect();
-    let csc = read_cell_subset_csc(&cell_reader, &subset).unwrap();
-    let mem = InMemorySparseReader::new(&csc, cell_reader.target_size()).unwrap();
+    let csr = read_cell_subset(&cell_reader, &subset).unwrap();
+    let in_memory = InMemoryCounts::from_sparse(&csr, cell_reader.target_size()).unwrap();
+    let mem = in_memory.genes();
 
     let hvg_gene = get_hvg_vst(&gene_reader, &subset, 0.3, None, 0).unwrap();
     let hvg_cell = get_hvg_vst(&mem, &local, 0.3, None, 0).unwrap();
