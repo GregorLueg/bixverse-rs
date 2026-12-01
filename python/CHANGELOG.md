@@ -3,6 +3,15 @@
 Versions here track the Python package, not the `bixverse-rs` crate. A wheel
 reports the crate it vendored as `bixverse.__core_version__`.
 
+## 0.4.1
+
+Builds against the `bixverse-rs` workspace at 0.12.0.
+
+**Fixes**
+
+- `doublets.scdblfinder` and the in-memory paths (subsets, metacells) allocate
+  less. Results are unchanged at the same seed.
+
 ## 0.4.0
 
 Builds against the `bixverse-rs` workspace at 0.11.0.
