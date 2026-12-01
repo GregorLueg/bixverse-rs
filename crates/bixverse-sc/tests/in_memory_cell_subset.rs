@@ -5,6 +5,7 @@ use bixverse_sc::sc_processing::hvg::get_hvg_vst;
 use bixverse_sc::sc_processing::sctransform::model::{SctCovariates, SctParams};
 use bixverse_sc::sc_processing::sctransform::stream::{SctStreamOpts, fit_sctransform};
 use bixverse_sc_data::prelude::*;
+use bixverse_sc_data::store::chunk::norm_value;
 use bixverse_sc_data::store::in_memory::*;
 use bixverse_sc_data::store::writer::CellGeneSparseWriter;
 use tempfile::{NamedTempFile, TempPath};
@@ -56,8 +57,7 @@ fn write_stores(dense: &[Vec<u32>], genes: &TempPath, cells: &TempPath) {
             if value > 0 {
                 raw.push(value);
                 idx.push(cell);
-                let norm = (value as f32 / lib[cell] * SIZE_FACTOR).ln_1p();
-                norms.push(norm);
+                norms.push(norm_value(value as f32, lib[cell], SIZE_FACTOR));
             }
         }
         gene_writer
