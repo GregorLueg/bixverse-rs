@@ -822,18 +822,21 @@ pub fn run_scrublet_gpu_on_store(
     let gene_reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = gene_reader.dims().total_cells;
     match CellSubset::load(f_path_cell, cell_indices, n_total, verbose > 0)? {
-        Some(sub) => run_scrublet_gpu(
-            &sub.reader()?,
-            &sub.cell_reader()?,
-            params,
-            &sub.local,
-            streaming,
-            seed,
-            device,
-            verbose,
-            return_combined_pca,
-            return_pairs,
-        ),
+        Some(sub) => {
+            let counts = sub.counts()?;
+            run_scrublet_gpu(
+                &counts.genes(),
+                &counts.cells(),
+                params,
+                &sub.local,
+                streaming,
+                seed,
+                device,
+                verbose,
+                return_combined_pca,
+                return_pairs,
+            )
+        }
         None => run_scrublet_gpu(
             &gene_reader,
             &ParallelSparseReader::new(f_path_cell)?,

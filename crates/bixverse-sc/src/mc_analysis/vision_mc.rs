@@ -2,10 +2,8 @@
 //! 2019.
 //!
 //! The single-cell driver in [`crate::sc_analysis::vision`] is
-//! generic over [`SingleCellReading`], but VISION is a cell-major algorithm and
-//! [`InMemorySparseReader`](bixverse_sc_data::store::in_memory::InMemorySparseReader)
-//! only serves the gene-major view. The metacell path therefore walks the CSR
-//! rows directly, the way
+//! generic over [`SingleCellReading`]. VISION is a cell-major algorithm, so the
+//! metacell path walks the CSR rows directly, the way
 //! [`calculate_aucell_metacells`](crate::mc_analysis::aucell::calculate_aucell_metacells)
 //! does, which also keeps the normalised layer at f32 instead of narrowing it
 //! to the f16 the disk chunks carry.

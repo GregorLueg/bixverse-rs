@@ -17,7 +17,7 @@
 use bixverse_rs::prelude::*;
 use bixverse_rs::single_cell::mc_analysis::nebula_mc::nebula_metacells;
 use bixverse_rs::single_cell::sc_analysis::nebula::{NebulaScParams, NebulaScRes, run_nebula};
-use bixverse_rs::single_cell::sc_data::store::in_memory::InMemorySparseReader;
+use bixverse_rs::single_cell::sc_data::store::in_memory::InMemoryCounts;
 
 use edge_rs::sc::nebula::{NebulaFit, nebula};
 use edge_rs::sc::test::ScTested;
@@ -57,7 +57,7 @@ const SHUFFLE_SEED: u64 = 11;
 /// A synthetic experiment plus everything the two call paths need.
 struct Fixture {
     /// Counts as CSC over `(cells, genes)`, raw in `data` and normalised in
-    /// `data_2`, which is what [`InMemorySparseReader`] takes.
+    /// `data_2`, which is what [`InMemoryCounts`] takes.
     matrix: CompressedSparseData2<u32, f32>,
     /// Dense counts, gene-major and row-major, for the reference call.
     dense: Vec<f64>,
@@ -266,7 +266,8 @@ fn reference(f: &Fixture) -> NebulaFit {
 ///
 /// The [NebulaScRes].
 fn adapter(f: &Fixture, cells: &[usize], p: &NebulaScParams) -> NebulaScRes {
-    let reader = InMemorySparseReader::new(&f.matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&f.matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let genes: Vec<usize> = (0..N_GENES).collect();
     let offset: Vec<f64> = cells.iter().map(|&c| f.offset[c]).collect();
     let mut design = Vec::with_capacity(cells.len() * N_COEF);
@@ -398,7 +399,8 @@ fn test_cell_order_does_not_change_the_fit() {
 #[test]
 fn test_no_offset_uses_the_library_sizes() {
     let f = build(SEED);
-    let reader = InMemorySparseReader::new(&f.matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&f.matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let cells: Vec<usize> = (0..N_CELLS).collect();
     let genes: Vec<usize> = (0..N_GENES).collect();
 
@@ -515,7 +517,8 @@ fn test_dispersion_shrinkage_is_batch_independent() {
 #[test]
 fn test_run_nebula_rejects_mismatched_inputs() {
     let f = build(SEED);
-    let reader = InMemorySparseReader::new(&f.matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&f.matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let cells: Vec<usize> = (0..N_CELLS).collect();
     let genes: Vec<usize> = (0..N_GENES).collect();
     let p = params();

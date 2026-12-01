@@ -1305,10 +1305,13 @@ impl CscGeneChunk {
             kept.sort_unstable_by_key(|&(row, _)| row);
         }
 
-        self.data_norm = kept
-            .iter()
-            .map(|&(_, p)| self.data_norm[p as usize])
-            .collect();
+        // Raw-only reads (`read_gene_parallel_raw`) leave `data_norm` empty.
+        if !self.data_norm.is_empty() {
+            self.data_norm = kept
+                .iter()
+                .map(|&(_, p)| self.data_norm[p as usize])
+                .collect();
+        }
         self.data_raw = match &self.data_raw {
             RawCounts::U16(v) => RawCounts::U16(kept.iter().map(|&(_, p)| v[p as usize]).collect()),
             RawCounts::U32(v) => RawCounts::U32(kept.iter().map(|&(_, p)| v[p as usize]).collect()),

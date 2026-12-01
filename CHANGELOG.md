@@ -1,5 +1,26 @@
 # News
 
+## 0.12.0
+
+One in-memory reader for CSR and CSC input. Results are unchanged at the same
+seed.
+
+### Breaking
+
+- `store::in_memory`: `InMemoryCounts` borrows CSR or CSC buffers (any value
+  and index type) with a stored or derived norm layer (`NormLayer`), and
+  `.cells()` / `.genes()` hand out `InMemorySparseReader` views. It replaces
+  `InMemorySparseReader::new()` and `new_cell_major()`; build from a
+  `CompressedSparseData2` with `InMemoryCounts::from_sparse()`.
+- `read_cell_subset_csc()` is `read_cell_subset()` and returns CSR;
+  `CellSubset::reader()` and `cell_reader()` are replaced by `counts()`.
+- `SingleCellReading` gains `read_cell_raw()`, defaulting to `read_cell()`.
+
+### Fixes
+
+- `CsrCellChunk::filter_cells_by()` no longer panics on raw-only chunks.
+- scDblFinder reads raw counts only where it needs no norm layer.
+
 ## 0.11.0
 
 Major release that enables a v5 format for other modalities in the single cell

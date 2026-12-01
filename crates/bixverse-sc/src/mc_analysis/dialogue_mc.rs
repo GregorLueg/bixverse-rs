@@ -3,7 +3,7 @@
 //! A shim, not a second implementation. Everything DIALOGUE asks of the
 //! expression matrix is per-gene, so the streaming core in
 //! [crate::sc_analysis::dialogue] runs unchanged once the metacell
-//! matrix is wrapped in an [InMemorySparseReader].
+//! matrix is wrapped in an [InMemoryCounts].
 //!
 //! The only thing to keep in mind is what a "cell" means here. Metacells are
 //! already aggregates, so the sample a metacell belongs to has to be
@@ -13,10 +13,9 @@
 
 use faer::MatRef;
 
-use crate::mc_analysis::as_csc;
 use crate::prelude::*;
 use crate::sc_analysis::dialogue::{DialogueParams, DialogueResult, dialogue_run};
-use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+use bixverse_sc_data::store::in_memory::InMemoryCounts;
 
 /// Runs DIALOGUE on metacells held in memory.
 ///
@@ -47,10 +46,9 @@ pub fn dialogue_metacells(
     params: &DialogueParams,
     verbose: usize,
 ) -> Result<DialogueResult, ScErrors> {
-    let csc = as_csc(matrix);
-    let reader = InMemorySparseReader::new(csc.as_ref(), None)?;
+    let counts = InMemoryCounts::from_sparse(matrix, None)?;
     dialogue_run(
-        &reader,
+        &counts.genes(),
         cell_type_indices,
         features,
         sample_ids,

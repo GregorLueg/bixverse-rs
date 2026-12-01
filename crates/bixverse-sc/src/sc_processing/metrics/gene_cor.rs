@@ -136,13 +136,13 @@ mod pairwise_cor_tests {
     use super::*;
     use approx::assert_relative_eq;
     use bixverse_core::core::math::vector_helpers::{pearson_correlation, rank_vector};
-    use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+    use bixverse_sc_data::store::in_memory::InMemoryCounts;
     use rand::prelude::*;
 
     /// Build a CSC `cells x genes` matrix from dense gene columns.
     ///
     /// `data` holds the same values as `data_2` cast to `u32`; nothing in this
-    /// path reads the raw layer, but [`InMemorySparseReader`] needs it present
+    /// path reads the raw layer, but [`InMemoryCounts`] needs it present
     /// to compute library sizes.
     fn csc_from_columns(columns: &[Vec<f32>]) -> CompressedSparseData2<u32, f32> {
         let n_cells = columns[0].len();
@@ -202,7 +202,8 @@ mod pairwise_cor_tests {
         let n_cells = 300;
         let columns = synthetic_columns(n_genes, n_cells, 0.15, 42);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..n_cells).collect();
 
         let mut g1: Vec<usize> = Vec::new();
@@ -229,7 +230,8 @@ mod pairwise_cor_tests {
         let n_cells = 200;
         let columns = synthetic_columns(3, n_cells, 0.2, 7);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..n_cells).collect();
         let g = [0_usize, 1, 2];
 
@@ -248,7 +250,8 @@ mod pairwise_cor_tests {
         let mut columns = synthetic_columns(2, n_cells, 0.3, 11);
         columns.push(vec![0.0_f32; n_cells]);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..n_cells).collect();
 
         for spearman in [false, true] {
@@ -268,7 +271,8 @@ mod pairwise_cor_tests {
         let n_cells = 240;
         let columns = synthetic_columns(4, n_cells, 0.25, 99);
         let matrix = csc_from_columns(&columns);
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
 
         let mut cells: Vec<usize> = (0..n_cells).step_by(2).collect();
         let mut rng = StdRng::seed_from_u64(5);

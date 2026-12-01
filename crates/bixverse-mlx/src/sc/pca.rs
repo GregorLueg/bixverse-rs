@@ -122,7 +122,7 @@ pub fn pca_on_sc_sparse_mlx<S: SingleCellReading>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+    use bixverse_sc_data::store::in_memory::InMemoryCounts;
     use faer::Mat;
 
     /// Number of cells in the synthetic store.
@@ -188,7 +188,8 @@ mod tests {
     #[test]
     fn test_pca_on_sc_sparse_mlx_matches_cpu_exact() {
         let matrix = synthetic_store();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..N_CELLS).collect();
         let genes: Vec<usize> = (0..N_GENES).collect();
         let n_pcs = 3;
@@ -226,7 +227,8 @@ mod tests {
     #[test]
     fn test_pca_on_sc_sparse_mlx_clr_needs_offsets() {
         let matrix = synthetic_store();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let params = SingleCellPcaParams {
             clr: true,
             ..SingleCellPcaParams::default()
@@ -245,7 +247,8 @@ mod tests {
         use cubecl::wgpu::WgpuDevice;
 
         let matrix = synthetic_store();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..N_CELLS).collect();
         let genes: Vec<usize> = (0..N_GENES).collect();
         let params = SingleCellPcaParams::default();

@@ -3,9 +3,9 @@
 //! The algorithm is the single-cell one verbatim: everything in
 //! [`crate::sc_analysis::hotspot`] is generic over
 //! [`SingleCellReading`] and only needs per-cell library sizes and gene chunks,
-//! both of which [`InMemorySparseReader`] serves straight out of a
-//! [`CompressedSparseData2`]. These entry points are the thin shim that builds
-//! that reader and hands it over.
+//! both of which [`InMemoryCounts`] serves straight out of a
+//! [`CompressedSparseData2`] of either layout. These entry points are the thin
+//! shim that wraps the matrix and hands it over.
 //!
 //! Only the non-streaming drivers are exposed. The streaming variants exist to
 //! bound disk re-reads, which is not a problem an in-memory matrix has.
@@ -14,10 +14,9 @@
 //! [`hotspot_gene_clusters`](crate::sc_analysis::hotspot::hotspot_gene_clusters)
 //! takes a plain Z matrix and works unchanged.
 
-use crate::mc_analysis::as_csc;
 use crate::prelude::*;
 use crate::sc_analysis::hotspot::{HotSpotGeneRes, HotSpotPairRes, HotSpotParams, Hotspot};
-use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+use bixverse_sc_data::store::in_memory::InMemoryCounts;
 
 /////////////
 // Helpers //
@@ -60,12 +59,12 @@ pub fn hotspot_autocor_metacells(
     params: &HotSpotParams,
     verbose: usize,
 ) -> Result<HotSpotGeneRes, ScErrors> {
-    let csc = as_csc(matrix);
-    let reader = InMemorySparseReader::new(csc.as_ref(), None)?;
+    let counts = InMemoryCounts::from_sparse(matrix, None)?;
+    let (genes, cells) = (counts.genes(), counts.cells());
 
     let mut hotspot = Hotspot::new(
-        &reader,
-        &reader,
+        &genes,
+        &cells,
         metacells_to_keep,
         neighbours,
         distances,
@@ -115,12 +114,12 @@ pub fn hotspot_gene_cor_metacells(
     params: &HotSpotParams,
     verbose: usize,
 ) -> Result<HotSpotPairRes, ScErrors> {
-    let csc = as_csc(matrix);
-    let reader = InMemorySparseReader::new(csc.as_ref(), None)?;
+    let counts = InMemoryCounts::from_sparse(matrix, None)?;
+    let (genes, cells) = (counts.genes(), counts.cells());
 
     let mut hotspot = Hotspot::new(
-        &reader,
-        &reader,
+        &genes,
+        &cells,
         metacells_to_keep,
         neighbours,
         distances,

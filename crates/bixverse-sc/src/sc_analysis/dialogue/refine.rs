@@ -727,7 +727,7 @@ pub(crate) fn run_step3<S: SingleCellReading>(
 mod tests {
     use super::*;
     use approx::assert_relative_eq;
-    use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+    use bixverse_sc_data::store::in_memory::InMemoryCounts;
 
     /// A small gene-major store: 12 cells, 5 genes, mixed sparsity.
     fn tiny_store() -> CompressedSparseData2<u32, f32> {
@@ -799,7 +799,8 @@ mod tests {
     #[test]
     fn test_build_gram_matches_the_dense_reduction() {
         let matrix = tiny_store();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..12).collect();
         let sample_ids = vec![0usize; 12];
         let quality = vec![0.0_f64; 12];
@@ -836,7 +837,8 @@ mod tests {
     #[test]
     fn test_project_matches_the_dense_product() {
         let matrix = tiny_store();
-        let reader = InMemorySparseReader::new(&matrix, None).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&matrix, None).unwrap();
+        let reader = in_memory.genes();
         let cells: Vec<usize> = (0..12).collect();
         let view = CellTypeView::new(&cells, &[0usize; 12], &[0.0_f64; 12]).unwrap();
 

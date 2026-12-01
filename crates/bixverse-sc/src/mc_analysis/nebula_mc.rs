@@ -3,9 +3,9 @@
 //! The algorithm is the single-cell one verbatim:
 //! [`run_nebula`](crate::sc_analysis::nebula::run_nebula) is
 //! generic over [`SingleCellReading`] and needs gene chunks plus per-cell
-//! library sizes, both of which [`InMemorySparseReader`] serves out of a
-//! [`CompressedSparseData2`]. This entry point is the thin shim that builds
-//! that reader and hands it over.
+//! library sizes, both of which [`InMemoryCounts`] serves out of a
+//! [`CompressedSparseData2`] of either layout. This entry point is the thin
+//! shim that wraps the matrix and hands it over.
 //!
 //! What changes is the interpretation, not the arithmetic. NEBULA splits the
 //! variance into a subject-level random effect and a cell-level
@@ -15,10 +15,9 @@
 //! term keeps its meaning. Treat the two as a variance decomposition over
 //! metacells and do not compare them against a single-cell run.
 
-use crate::mc_analysis::as_csc;
 use crate::prelude::*;
 use crate::sc_analysis::nebula::{NebulaScParams, NebulaScRes, run_nebula};
-use bixverse_sc_data::store::in_memory::InMemorySparseReader;
+use bixverse_sc_data::store::in_memory::InMemoryCounts;
 
 /// Fits NEBULA to every requested gene over a metacell matrix.
 ///
@@ -56,12 +55,12 @@ pub fn nebula_metacells(
     params: &NebulaScParams,
     verbose: usize,
 ) -> Result<NebulaScRes, ScErrors> {
-    let csc = as_csc(matrix);
-    let reader = InMemorySparseReader::new(csc.as_ref(), None)?;
+    let counts = InMemoryCounts::from_sparse(matrix, None)?;
+    let (genes, cells) = (counts.genes(), counts.cells());
 
     run_nebula(
-        &reader,
-        &reader,
+        &genes,
+        &cells,
         metacells_to_keep,
         genes_to_use,
         subject_ids,

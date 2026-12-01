@@ -14,7 +14,7 @@ use rand::prelude::*;
 use bixverse_rs::methods::dge_bulk::{EdgeRQlParams, run_edger_ql};
 use bixverse_rs::prelude::*;
 use bixverse_rs::single_cell::sc_analysis::pseudobulk_dge::pseudobulk_dge;
-use bixverse_rs::single_cell::sc_data::store::in_memory::InMemorySparseReader;
+use bixverse_rs::single_cell::sc_data::store::in_memory::InMemoryCounts;
 
 ////////////////
 // Dimensions //
@@ -169,7 +169,8 @@ fn build(seed: u64) -> Fixture {
 #[test]
 fn test_pseudobulk_dge_matches_the_hand_aggregate() {
     let f = build(SEED);
-    let reader = InMemorySparseReader::new(&f.matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&f.matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let genes: Vec<usize> = (0..N_GENES).collect();
     let params = EdgeRQlParams::default();
     let tested = Tested::Coef(vec![1]);
@@ -212,7 +213,8 @@ fn test_pseudobulk_dge_matches_the_hand_aggregate() {
 #[test]
 fn test_pseudobulk_dge_finds_the_planted_genes() {
     let f = build(SEED);
-    let reader = InMemorySparseReader::new(&f.matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&f.matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let genes: Vec<usize> = (0..N_GENES).collect();
 
     let got = pseudobulk_dge(
@@ -260,7 +262,8 @@ fn test_pseudobulk_dge_finds_the_planted_genes() {
 #[test]
 fn test_pseudobulk_dge_rejects_a_mismatched_design() {
     let f = build(SEED);
-    let reader = InMemorySparseReader::new(&f.matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&f.matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let genes: Vec<usize> = (0..N_GENES).collect();
 
     assert!(matches!(

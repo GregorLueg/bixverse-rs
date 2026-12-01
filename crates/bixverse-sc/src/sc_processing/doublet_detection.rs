@@ -720,8 +720,11 @@ pub fn run_boost_on_store(
     let gene_reader = ParallelSparseReader::new(f_path_gene)?;
     let n_total = gene_reader.dims().total_cells;
     match CellSubset::load(f_path_cell, cell_indices, n_total, verbose > 0)? {
-        Some(sub) => BoostClassifier::new(&sub.reader()?, &sub.cell_reader()?, params, &sub.local)
-            .run_boost(streaming, seed, verbose),
+        Some(sub) => {
+            let counts = sub.counts()?;
+            BoostClassifier::new(&counts.genes(), &counts.cells(), params, &sub.local)
+                .run_boost(streaming, seed, verbose)
+        }
         None => {
             let cell_reader = ParallelSparseReader::new(f_path_cell)?;
             BoostClassifier::new(&gene_reader, &cell_reader, params, cell_indices)

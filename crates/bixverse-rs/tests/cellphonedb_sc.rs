@@ -14,7 +14,7 @@ use bixverse_rs::prelude::*;
 use bixverse_rs::single_cell::sc_analysis::cellphonedb::{
     CellPhoneDbParams, LrInteraction, cellphonedb_statistical,
 };
-use bixverse_rs::single_cell::sc_data::store::in_memory::InMemorySparseReader;
+use bixverse_rs::single_cell::sc_data::store::in_memory::InMemoryCounts;
 
 mod cpdb_fixtures;
 use cpdb_fixtures::*;
@@ -104,7 +104,8 @@ fn fixture_matrix() -> CompressedSparseData2<u32, f32> {
 #[test]
 fn test_cpdb_parity_with_reference() {
     let matrix = fixture_matrix();
-    let reader = InMemorySparseReader::new(&matrix, None).expect("reader failed");
+    let in_memory = InMemoryCounts::from_sparse(&matrix, None).expect("reader failed");
+    let reader = in_memory.genes();
     let mut start = 0;
     let clusters: Vec<Vec<usize>> = CLUSTER_SIZES
         .iter()

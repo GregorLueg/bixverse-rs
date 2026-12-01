@@ -13,9 +13,7 @@ use std::time::Instant;
 use indexmap::IndexSet;
 use rand::prelude::*;
 
-use bixverse_rs::single_cell::sc_data::store::in_memory::{
-    InMemorySparseReader, read_cell_subset_csc,
-};
+use bixverse_rs::single_cell::sc_data::store::in_memory::{InMemoryCounts, read_cell_subset};
 use bixverse_rs::single_cell::sc_data::store::reader::{ParallelSparseReader, SingleCellReading};
 use bixverse_rs::single_cell::sc_processing::hvg::get_hvg_vst;
 use bixverse_rs::single_cell::sc_processing::sctransform::model::{SctCovariates, SctParams};
@@ -121,9 +119,10 @@ fn timing_subset_paths() {
 
         // cell path
         let t = Instant::now();
-        let csc = read_cell_subset_csc(&cells, &subset).unwrap();
+        let csr = read_cell_subset(&cells, &subset).unwrap();
         let c_load = t.elapsed();
-        let mem = InMemorySparseReader::new(&csc, cells.target_size()).unwrap();
+        let in_memory = InMemoryCounts::from_sparse(&csr, cells.target_size()).unwrap();
+        let mem = in_memory.genes();
         let local: Vec<usize> = (0..n).collect();
 
         let t = Instant::now();
@@ -144,7 +143,7 @@ fn timing_subset_paths() {
 
         println!(
             "n={n:>7} nnz={:>11} | gene: decomp {:>7.2?} filtered {:>7.2?} hvg {:>7.2?} pass {:>7.2?} fit {:>7.2?} | cell: load {:>7.2?} hvg {:>7.2?} fit {:>7.2?}",
-            csc.data.len(),
+            csr.data.len(),
             g_decomp,
             g_filtered,
             g_hvg,
