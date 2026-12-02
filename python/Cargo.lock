@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-atac"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "bixverse-core",
  "bixverse-sc",
@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-core"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -554,7 +554,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-gpu"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "bixverse-core",
@@ -573,7 +573,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-gpu-py"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "ann-search-rs",
  "bixverse-core",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-methods"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -617,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-mlx"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-py"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "bixverse-atac",
  "bixverse-core",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-data"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "approx 0.5.1",
  "bincode",
@@ -717,7 +717,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-export"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "bixverse-sc-data",
  "document-features",
@@ -728,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-gpu"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sparse"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "bincode",
  "num-traits",
@@ -4900,7 +4900,7 @@ checksum = "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740"
 
 [[package]]
 name = "py-common"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "bixverse-methods",
  "bixverse-sc",

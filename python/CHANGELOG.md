@@ -3,6 +3,16 @@
 Versions here track the Python package, not the `bixverse-rs` crate. A wheel
 reports the crate it vendored as `bixverse.__core_version__`.
 
+## 0.4.3
+
+Builds against the `bixverse-rs` workspace at 0.14.0.
+
+**Features**
+
+- `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map`: scSLIDE landmark
+  by sample densities and sample-level diffusion coordinates.
+- `bv.io.download_ahern_covid` and the sample trajectories vignette.
+
 ## 0.4.2
 
 Builds against the `bixverse-rs` workspace at 0.13.0.

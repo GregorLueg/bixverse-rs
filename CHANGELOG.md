@@ -1,5 +1,24 @@
 # News
 
+## 0.14.0
+
+scSLIDE sample trajectories. Existing results are unchanged at the same seed.
+
+### Breaking
+
+- `ScErrors` gains a `ManifoldsRsError` variant.
+
+### Features
+
+- `core::math::pls`: kernel PLS regression (`kernel_pls`, `PlsFit`).
+- `sc_processing::sketch`: Seurat's leverage score sketch (`leverage_scores`,
+  `LeverageParams`).
+- `multi_modal::wnn::compute_wnn_query`: WNN of query cells against a
+  reference at fixed modality weights.
+- `sc_analysis::scslide` (feature `multi-modal`): `run_scslide`,
+  `landmark_counts` and `sample_diffusion_map`, with optional cross-fitted PLS
+  over donor folds.
+
 ## 0.13.0
 
 SEACells reports its errors instead of panicking. Results are unchanged at the
