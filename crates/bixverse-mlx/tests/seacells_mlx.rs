@@ -16,7 +16,7 @@ use rand_distr::{Distribution, Normal};
 
 use bixverse_mlx::prelude::LanczosParams;
 use bixverse_mlx::sc::seacells::seacells_fit_mlx;
-use bixverse_sc::mc_generation::seacells::{SEACells, SEACellsParams};
+use bixverse_sc::mc_generation::seacells::{SEACells, SEACellsParams, SeacellsFitResult};
 use bixverse_sc::sc_processing::knn::{KnnParams, generate_knn_with_dist};
 
 ///////////////
@@ -118,7 +118,9 @@ fn test_seacells_mlx_matches_cpu() {
         let knn_distances = knn_distances.expect("distances requested");
 
         let mut cpu_model = SEACells::new(n, &p);
-        cpu_model.construct_kernel_mat(embedding.as_ref(), &knn_indices, &knn_distances, 0);
+        cpu_model
+            .construct_kernel_mat(embedding.as_ref(), &knn_indices, &knn_distances, 0)
+            .expect("kernel failed");
         cpu_model
             .initialise_archetypes(&knn_indices, &knn_distances, 0, SEED as u64)
             .expect("archetype init failed");
@@ -128,7 +130,12 @@ fn test_seacells_mlx_matches_cpu() {
             .expect("assignments failed");
         let cpu_rss = cpu_model.get_rss_history().to_vec();
 
-        let (mlx_assign, mlx_metacells, _, mlx_rss) = seacells_fit_mlx(
+        let SeacellsFitResult {
+            assignments: mlx_assign,
+            groups: mlx_metacells,
+            rss: mlx_rss,
+            ..
+        } = seacells_fit_mlx(
             embedding.as_ref(),
             &knn_indices,
             &knn_distances,

@@ -20,9 +20,22 @@ use bixverse_core::utils::simd::argmin_diff_simd_f32;
 // kNN symmetrisation //
 ////////////////////////
 
-/// Output of a SEACells fit: hard assignment per cell, the cells grouped by
-/// SEACell, the cell index of each archetype, and the RSS at each iteration.
-pub type SeacellsFitResult = (Vec<usize>, Vec<Vec<usize>>, Vec<usize>, Vec<f32>);
+/// Output of a SEACells fit, the same for every back end.
+#[derive(Clone, Debug)]
+pub struct SeacellsFitResult {
+    /// Hard assignment (archetype index) of each cell
+    pub assignments: Vec<usize>,
+    /// Cells grouped by archetype, one entry per archetype; may hold empty
+    /// groups
+    pub groups: Vec<Vec<usize>>,
+    /// Cell index of each archetype
+    pub archetypes: Vec<usize>,
+    /// RSS before the first iteration, then after each iteration
+    pub rss: Vec<f32>,
+    /// Whether the RSS change fell below `convergence_epsilon * rss[0]` (after
+    /// `min_iter`) before `max_iter` was reached
+    pub converged: bool,
+}
 
 /// kNN symmetrisation method
 #[derive(Clone, Copy, Default)]
@@ -61,6 +74,19 @@ pub fn parse_knn_symmetrisation(s: &str) -> Option<KnnSymmetrisation> {
 /// third of the neighbourhood is far enough out to be a stable local scale and
 /// close enough in to still be local.
 const BANDWIDTH_RANK_DIVISOR: usize = 3;
+
+/// Floor on the greedy CSSP denominator `g`. A column at or below it carries
+/// no residual mass and its score `f / g` means nothing.
+const GREEDY_G_FLOOR: f32 = 1e-15;
+
+/// Floor on a greedy pick's residual diagonal, relative to the first pick's.
+///
+/// At or below it the K² residual is exhausted: more centres were asked for
+/// than the kernel's numerical rank supplies. Normalising by the square root
+/// of that residual sends the scores to inf / NaN, so the search stops there.
+/// Not tuned; chosen to sit above the f32 cancellation noise of the residual
+/// update.
+const GREEDY_RESIDUAL_REL_FLOOR: f32 = 1e-5;
 
 ////////////
 // Params //
@@ -697,9 +723,9 @@ pub fn max_min_sampling(data: &[Vec<f32>], num_waypoints: usize, seed: u64) -> V
                 let new_wp = min_dists
                     .iter()
                     .enumerate()
-                    .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap())
+                    .max_by(|(_, a), (_, b)| a.total_cmp(b))
                     .map(|(idx, _)| idx)
-                    .unwrap();
+                    .expect("min_dists has one entry per cell");
 
                 iter_set.push(new_wp);
 
@@ -718,6 +744,109 @@ pub fn max_min_sampling(data: &[Vec<f32>], num_waypoints: usize, seed: u64) -> V
     }
 
     waypoint_set.into_iter().collect()
+}
+
+/// Validate a kNN graph for the SEACells kernel and read the bandwidths
+///
+/// ### Params
+///
+/// * `knn_indices` - kNN indices for each cell
+/// * `knn_distances` - kNN distances for each cell
+/// * `n` - Number of cells
+///
+/// ### Returns
+///
+/// The median kNN distance per cell, at index `k / 2` with `k` the length of
+/// row 0. See [SEACells::construct_kernel_mat] for the errors.
+fn validate_knn_bandwidths(
+    knn_indices: &[Vec<usize>],
+    knn_distances: &[Vec<f32>],
+    n: usize,
+) -> Result<Vec<f32>, ScErrors> {
+    for (what, got) in [
+        ("kNN index", knn_indices.len()),
+        ("kNN distance", knn_distances.len()),
+    ] {
+        if got != n {
+            return Err(ScErrors::SEACellsKnnShape {
+                what,
+                got,
+                expected: n,
+            });
+        }
+    }
+
+    let median_idx = knn_indices.first().map_or(0, Vec::len) / 2;
+    knn_indices
+        .iter()
+        .zip(knn_distances)
+        .enumerate()
+        .map(|(row, (idx, dist))| {
+            if idx.len() != dist.len() {
+                return Err(ScErrors::SEACellsKnnRowMismatch {
+                    row,
+                    n_indices: idx.len(),
+                    n_distances: dist.len(),
+                });
+            }
+            if dist.len() <= median_idx {
+                return Err(ScErrors::SEACellsKnnShortRow {
+                    row,
+                    len: dist.len(),
+                    needed: median_idx + 1,
+                });
+            }
+            if let Some(&index) = idx.iter().find(|&&j| j >= n) {
+                return Err(ScErrors::SEACellsKnnIndexOutOfRange {
+                    row,
+                    index,
+                    n_cells: n,
+                });
+            }
+            let median = dist[median_idx];
+            let sq = median * median;
+            if !(sq > 0.0 && sq.is_finite()) {
+                return Err(ScErrors::SEACellsInvalidBandwidth { row, median });
+            }
+            Ok(median)
+        })
+        .collect()
+}
+
+/// Top archetypes up to `k` with seeded random cells not yet selected
+///
+/// ### Params
+///
+/// * `archetypes` - Selected cells, extended in place
+/// * `seen` - Cells already selected
+/// * `n` - Number of cells
+/// * `k` - Target number of archetypes
+/// * `seed` - Random seed; offset by one from the initialisation's own
+/// * `verbose` - If `0` -> silent or `1` for normal verbosity, `2` for
+///   detailed verbosity.
+fn pad_with_random_cells(
+    archetypes: &mut Vec<usize>,
+    seen: &FxHashSet<usize>,
+    n: usize,
+    k: usize,
+    seed: u64,
+    verbose: usize,
+) {
+    if archetypes.len() >= k {
+        return;
+    }
+    if parse_verbosity_level(verbose).normal_verbosity() {
+        println!(
+            "Padding {} cells with random selection",
+            k - archetypes.len()
+        );
+    }
+    let mut rng = StdRng::seed_from_u64(seed.wrapping_add(1));
+    let mut remaining: Vec<usize> = (0..n).filter(|i| !seen.contains(i)).collect();
+    remaining.shuffle(&mut rng);
+    // from the back, the order the landmark path always drew them in
+    let missing = (k - archetypes.len()).min(remaining.len());
+    archetypes.extend(remaining.into_iter().rev().take(missing));
 }
 
 ///////////////
@@ -858,7 +987,7 @@ pub fn build_data_to_landmark_transitions(
                     (li_idx, d)
                 }));
 
-                dists.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+                dists.sort_by(|a, b| a.1.total_cmp(&b.1));
                 dists.truncate(k_used);
 
                 let bw_raw = dists.last().map(|&(_, d)| d).unwrap_or(0.0);
@@ -1859,6 +1988,8 @@ pub struct SEACells<'a> {
     rss_history: Vec<f32>,
     /// Absolute RSS change threshold for convergence.
     convergence_threshold: Option<f32>,
+    /// Whether the last fit met the convergence rule before `max_iter`.
+    converged: bool,
     ///  Cached ||K||_F^2 for trace-based RSS, accumulated in `f64`.
     k_frobenius_norm_sq: Option<f64>,
     /// SEACell parameters.
@@ -1885,6 +2016,7 @@ impl<'a> SEACells<'a> {
             k2_b: None,
             archetypes: None,
             convergence_threshold: None,
+            converged: false,
             k_frobenius_norm_sq: None,
             rss_history: Vec::new(),
             params,
@@ -1918,17 +2050,38 @@ impl<'a> SEACells<'a> {
     /// * `knn_distances` - k-NN distances for each cell
     /// * `verbose` - If `0` -> silent or `1` for normal verbosity, `2` for
     ///   detailed verbosity.
+    ///
+    /// ### Returns
+    ///
+    /// `Ok(())` once the kernel is stored on the model.
+    ///
+    /// ### Errors
+    ///
+    /// * `SEACellsInvalidNSeaCells` if `n_sea_cells` is not in `1..=n_cells`
+    /// * `SEACellsKnnShape` / `SEACellsKnnRowMismatch` if the kNN graph does
+    ///   not have one index and one distance row per cell, of equal length
+    /// * `SEACellsKnnShortRow` if a row is too short to hold the median
+    ///   distance, at index `k / 2` with `k` the length of row 0
+    /// * `SEACellsKnnIndexOutOfRange` if a neighbour index is not a cell
+    /// * `SEACellsInvalidBandwidth` if a row's squared median distance is zero
+    ///   or not finite (duplicate cells, or an embedding scaled past f32)
     pub fn construct_kernel_mat(
         &mut self,
         pca: MatRef<f32>,
         knn_indices: &[Vec<usize>],
         knn_distances: &[Vec<f32>],
         verbose: usize,
-    ) {
+    ) -> Result<(), ScErrors> {
         let verbosity = parse_verbosity_level(verbose);
 
         let n = pca.nrows();
-        let k = knn_indices[0].len();
+        let median_dist = validate_knn_bandwidths(knn_indices, knn_distances, n)?;
+        if !(1..=n).contains(&self.params.n_sea_cells) {
+            return Err(ScErrors::SEACellsInvalidNSeaCells {
+                requested: self.params.n_sea_cells,
+                n_cells: n,
+            });
+        }
 
         if verbosity.normal_verbosity() {
             println!("Computing adaptive bandwidth RBF kernel...");
@@ -1936,12 +2089,6 @@ impl<'a> SEACells<'a> {
 
         let graph_construction =
             parse_knn_symmetrisation(&self.params.graph_building).unwrap_or_default();
-
-        let median_idx = k / 2;
-        let median_dist = knn_distances
-            .iter()
-            .map(|d| d[median_idx])
-            .collect::<Vec<f32>>();
 
         let mut edges: Vec<(usize, usize)> = knn_indices
             .iter()
@@ -2011,6 +2158,7 @@ impl<'a> SEACells<'a> {
         self.k_frobenius_norm_sq = Some(frobenius_norm_sq_f64(&kernel));
 
         self.kernel_mat = Some(kernel);
+        Ok(())
     }
 
     /// Compute K² @ X = K @ (K @ X) for a sparse matrix X
@@ -2092,6 +2240,11 @@ impl<'a> SEACells<'a> {
     /// * `verbose` - If `0` -> silent or `1` for normal verbosity, `2` for
     ///   detailed verbosity.
     /// * `backend` - The gradient argmin implementation to use
+    ///
+    /// ### Errors
+    ///
+    /// `SEACellsNonFiniteRss` if the RSS turns NaN or infinite, plus the
+    /// back end's own errors.
     pub fn fit_with<B: FwArgminB>(
         &mut self,
         seed: usize,
@@ -2114,6 +2267,9 @@ impl<'a> SEACells<'a> {
         let k2_b = self.k2_b.as_ref().unwrap();
 
         let initial_rss = self.compute_rss(a, b, k2_b)?;
+        if !initial_rss.is_finite() {
+            return Err(ScErrors::SEACellsNonFiniteRss { iter: 0 }.into());
+        }
         self.rss_history.push(initial_rss);
         self.convergence_threshold = Some(self.params.convergence_epsilon * initial_rss);
 
@@ -2154,6 +2310,9 @@ impl<'a> SEACells<'a> {
             );
 
             let rss = self.compute_rss(&a_new, &b_new, &k2_b_new)?;
+            if !rss.is_finite() {
+                return Err(ScErrors::SEACellsNonFiniteRss { iter: n_iter }.into());
+            }
             self.rss_history.push(rss);
 
             self.a = Some(a_new);
@@ -2183,10 +2342,11 @@ impl<'a> SEACells<'a> {
             }
         }
 
+        self.converged = converged;
         if !converged && verbosity.normal_verbosity() {
             println!(
                 "Warning: Algorithm did not converge after {} iterations",
-                self.params.max_iter
+                n_iter
             );
         }
 
@@ -2261,6 +2421,8 @@ impl<'a> SEACells<'a> {
     /// 1. Gets waypoint centres (may return < k cells)
     /// 2. Tops up with greedy CSSP to reach k cells
     /// 3. Deduplicates and takes first k unique cells
+    /// 4. Pads with random cells if the two came back short of k, which
+    ///    happens when k approaches the number of cells
     ///
     /// ### Params
     ///
@@ -2320,11 +2482,12 @@ impl<'a> SEACells<'a> {
         all_ix.extend(greedy_ix);
 
         let mut seen = FxHashSet::default();
-        let unique_ix: Vec<usize> = all_ix
+        let mut unique_ix: Vec<usize> = all_ix
             .into_iter()
             .filter(|&x| seen.insert(x))
             .take(k)
             .collect();
+        pad_with_random_cells(&mut unique_ix, &seen, self.n_cells, k, seed, verbose);
 
         self.archetypes = Some(unique_ix);
         Ok(())
@@ -2430,24 +2593,7 @@ impl<'a> SEACells<'a> {
             .take(k)
             .collect();
 
-        // Pad with random cells if waypoint dedup fell short
-        if unique_ix.len() < k {
-            if verbosity.normal_verbosity() {
-                println!(
-                    "Padding {} cells with random selection",
-                    k - unique_ix.len()
-                );
-            }
-            let mut rng = StdRng::seed_from_u64(seed.wrapping_add(1));
-            let mut remaining: Vec<usize> = (0..n).filter(|i| !seen.contains(i)).collect();
-            remaining.shuffle(&mut rng);
-            while unique_ix.len() < k {
-                match remaining.pop() {
-                    Some(idx) => unique_ix.push(idx),
-                    None => break,
-                }
-            }
-        }
+        pad_with_random_cells(&mut unique_ix, &seen, n, k, seed, verbose);
 
         self.archetypes = Some(unique_ix);
 
@@ -2461,16 +2607,23 @@ impl<'a> SEACells<'a> {
     /// two sparse matvecs, exploiting K's symmetry to extract column i from
     /// its CSR rows directly.
     ///
+    /// Stops early once the K² residual is exhausted (see
+    /// [GREEDY_RESIDUAL_REL_FLOOR]); a cell is never picked twice.
+    ///
     /// ### Params
     ///
     /// * `n_centres` - Number of centres to select
     ///
     /// ### Returns
     ///
-    /// Vector of selected cell indices
+    /// Selected cell indices, at most `n_centres` and at most `n`
     fn get_greedy_centres(&self, n_centres: usize) -> Result<Vec<usize>, ScErrors> {
-        let kernel = self.kernel_mat.as_ref().unwrap();
+        let kernel = self
+            .kernel_mat
+            .as_ref()
+            .ok_or(ScErrors::SEACellsKernelMatrixMissing)?;
         let n = kernel.shape.0;
+        let n_centres = n_centres.min(n);
 
         const INIT_CHUNK_SIZE: usize = 256;
         const TILE: usize = 4096;
@@ -2526,21 +2679,25 @@ impl<'a> SEACells<'a> {
 
         let mut omega: Vec<Vec<f32>> = vec![vec![0_f32; n]; n_centres];
         let mut centres: Vec<usize> = Vec::with_capacity(n_centres);
+        let mut picked = vec![false; n];
+        let mut first_residual = 0_f32;
 
         let mut e_p = vec![0.0f32; n];
         let mut omega_new = vec![0.0f32; n];
         let mut pl = vec![0.0f32; n];
 
         for iter in 0..n_centres {
-            // Argmax of f / g
-            let best_idx = (0..n)
+            // Argmax of f / g over unpicked cells with a finite score
+            let Some(best_idx) = (0..n)
                 .into_par_iter()
-                .filter_map(|i| (g[i] > 1e-15).then(|| (i, f[i] / g[i])))
-                .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+                .filter(|&i| !picked[i] && g[i] > GREEDY_G_FLOOR)
+                .map(|i| (i, f[i] / g[i]))
+                .filter(|(_, score)| score.is_finite())
+                .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
                 .map(|(i, _)| i)
-                .unwrap_or(0);
-
-            centres.push(best_idx);
+            else {
+                break;
+            };
 
             // delta = K^2[:, p] - sum_{r<iter} omega[r][p] * omega[r]
             e_p.fill(0.0);
@@ -2566,8 +2723,17 @@ impl<'a> SEACells<'a> {
                     }
                 });
 
-            delta[best_idx] = delta[best_idx].max(0.0);
-            let delta_p_sqrt = delta[best_idx].sqrt().max(1e-6);
+            let residual = delta[best_idx];
+            if iter == 0 {
+                first_residual = residual;
+            }
+            // negated so that a NaN residual stops the search as well
+            if !(residual > GREEDY_RESIDUAL_REL_FLOOR * first_residual && residual > 0.0) {
+                break;
+            }
+            centres.push(best_idx);
+            picked[best_idx] = true;
+            let delta_p_sqrt = residual.sqrt();
 
             omega_new
                 .par_iter_mut()
@@ -3217,6 +3383,38 @@ impl<'a> SEACells<'a> {
     /// Slice of RSS values recorded at each iteration
     pub fn get_rss_history(&self) -> &[f32] {
         &self.rss_history
+    }
+
+    /// Whether the last fit met the convergence rule
+    ///
+    /// The rule: `|rss[i - 1] - rss[i]| < convergence_epsilon * rss[0]` at an
+    /// iteration `i >= min_iter`, before `max_iter`.
+    ///
+    /// ### Returns
+    ///
+    /// `true` if it converged, `false` if it hit `max_iter` or has not been
+    /// fitted
+    pub fn has_converged(&self) -> bool {
+        self.converged
+    }
+
+    /// Collect the fitted model into a [SeacellsFitResult]
+    ///
+    /// ### Returns
+    ///
+    /// The result, one group and archetype per archetype the initialisation
+    /// selected.
+    pub fn fit_result(&self) -> Result<SeacellsFitResult, ScErrors> {
+        let assignments = self.get_hard_assignments()?;
+        let archetypes = self.get_archetypes()?;
+        let groups = assignments_to_metacells(&assignments, archetypes.len());
+        Ok(SeacellsFitResult {
+            assignments,
+            groups,
+            archetypes,
+            rss: self.rss_history.clone(),
+            converged: self.converged,
+        })
     }
 
     /// Get the archetype cell indices

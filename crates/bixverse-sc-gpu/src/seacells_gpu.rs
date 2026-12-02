@@ -31,8 +31,7 @@ use crate::kernels::seacells_kernels::{
 use crate::prelude::*;
 use bixverse_gpu::linalg::sparse_gpu::GpuCompressedSparseData;
 use bixverse_sc::mc_generation::seacells::{
-    FwArgminB, FwAtoms, SEACells, SEACellsParams, assignments_to_metacells, csr_column_segments,
-    fw_columns_a,
+    FwArgminB, FwAtoms, SEACells, SEACellsParams, csr_column_segments, fw_columns_a,
 };
 
 ///////////
@@ -487,10 +486,8 @@ impl FwArgminB for GpuFwArgminB {
 ///
 /// ### Returns
 ///
-/// `(hard assignments per cell, metacell groupings, archetype cell indices, RSS
-/// history)`. The groupings and the archetypes are one entry per archetype the
-/// initialisation actually selected, which is `params.n_sea_cells` unless
-/// deduplication came back short.
+/// The [SeacellsFitResult], one grouping and archetype per archetype the
+/// initialisation selected.
 ///
 /// ### Errors
 ///
@@ -520,7 +517,7 @@ pub fn seacells_fit_gpu(
     let n = pca.nrows();
 
     let mut model = SEACells::new(n, params);
-    model.construct_kernel_mat(pca, knn_indices, knn_distances, verbose);
+    model.construct_kernel_mat(pca, knn_indices, knn_distances, verbose)?;
 
     match params.n_landmarks {
         Some(n_landmarks) => model.initialise_archetypes_landmark(
@@ -537,8 +534,7 @@ pub fn seacells_fit_gpu(
     // Archetype initialisation dedups and can come back with fewer than
     // `n_sea_cells`, and the model sizes A and B from what it actually got. The
     // device scratch has to follow that rather than the requested count.
-    let archetypes = model.get_archetypes()?;
-    let k = archetypes.len();
+    let k = model.get_archetypes()?.len();
 
     let mut backend = GpuFwArgminB::with_verbosity(n, k, client, verbose)?;
 
@@ -551,11 +547,7 @@ pub fn seacells_fit_gpu(
 
     model.fit_with(seed, verbose, &mut backend)?;
 
-    let assignments = model.get_hard_assignments()?;
-    let metacells = assignments_to_metacells(&assignments, k);
-    let rss_history = model.get_rss_history().to_vec();
-
-    Ok((assignments, metacells, archetypes, rss_history))
+    Ok(model.fit_result()?)
 }
 
 ///////////

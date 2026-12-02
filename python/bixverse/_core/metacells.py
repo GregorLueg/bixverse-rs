@@ -124,8 +124,9 @@ class MetaCells:
         cache: Analysis results.
         hvg: 0-based gene indices of the highly variable genes, if selected.
         original_assignment: Provenance of the meta cells.
-        other_data: Method-specific extras (SEACells `rss` / `archetypes`,
-            MetaCells2 `cell_info` / `rare_gene_modules` / `selected_genes`,
+        other_data: Method-specific extras (SEACells `rss` / `archetypes` /
+            `converged`, MetaCells2 `cell_info` / `rare_gene_modules` /
+            `selected_genes`,
             diffusion `dcs` / `density_dist` / `regions`, merge `sources`).
         meta_cell_method: The generator.
         is_merged: Built by `merge_meta_cells`.

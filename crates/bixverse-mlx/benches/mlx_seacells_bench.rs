@@ -217,7 +217,9 @@ fn run_fit<B: FwArgminB>(
     let n = embedding.nrows();
     let start = Instant::now();
     let mut model = SEACells::new(n, params);
-    model.construct_kernel_mat(embedding.as_ref(), &knn.0, &knn.1, 0);
+    model
+        .construct_kernel_mat(embedding.as_ref(), &knn.0, &knn.1, 0)
+        .expect("kernel failed");
     model
         .initialise_archetypes(&knn.0, &knn.1, 0, SEED as u64)
         .expect("archetype init failed");
