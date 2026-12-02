@@ -3,7 +3,7 @@
 Versions here track the Python package, not the `bixverse-rs` crate. A wheel
 reports the crate it vendored as `bixverse.__core_version__`.
 
-## 0.5.0
+## 0.4.2
 
 Builds against the `bixverse-rs` workspace at 0.13.0.
 
