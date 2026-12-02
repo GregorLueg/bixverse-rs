@@ -4413,8 +4413,8 @@ method has it.</p>
 <p>The kernel is built on the embedding. The cached kNN is used unless
 <code>regenerate_knn</code> is set, none is cached, or <code>cells_to_use</code> narrows the
 cells; then it is built on the embedding. Archetypes that end up empty
-are dropped. <code>other_data</code> holds <code>rss</code> per iteration and the store index
-of each meta cell's <code>archetypes</code>.</p>
+are dropped. <code>other_data</code> holds <code>rss</code> per iteration, the store index
+of each meta cell's <code>archetypes</code> and whether the fit <code>converged</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5289,8 +5289,9 @@ sharing <code>raw</code>'s indices and pointers.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Method-specific extras (SEACells <code>rss</code> / <code>archetypes</code>,
-MetaCells2 <code>cell_info</code> / <code>rare_gene_modules</code> / <code>selected_genes</code>,
+                <p>Method-specific extras (SEACells <code>rss</code> / <code>archetypes</code> /
+<code>converged</code>, MetaCells2 <code>cell_info</code> / <code>rare_gene_modules</code> /
+<code>selected_genes</code>,
 diffusion <code>dcs</code> / <code>density_dist</code> / <code>regions</code>, merge <code>sources</code>).</p>
               </div>
             </td>
