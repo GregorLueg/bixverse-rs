@@ -634,7 +634,21 @@ fn dir_range(h: &V5FileHeader, file_len: usize) -> Result<std::ops::Range<usize>
 /// The known sections, or [`ScDataErrors::V5HeaderInvalid`].
 pub(crate) fn parse_sections(file: &[u8], h: &V5FileHeader) -> Result<Vec<Section>, ScDataErrors> {
     let range = dir_range(h, file.len())?;
-    Ok(parse_directory(&file[range], file.len())?
+    known_sections(&file[range], file.len())
+}
+
+/// Parse a directory and keep the sections of known kinds.
+///
+/// ### Params
+///
+/// * `dir` - The directory bytes
+/// * `file_len` - Length of the file the sections point into
+///
+/// ### Returns
+///
+/// The known sections, or [`ScDataErrors::V5HeaderInvalid`].
+fn known_sections(dir: &[u8], file_len: usize) -> Result<Vec<Section>, ScDataErrors> {
+    Ok(parse_directory(dir, file_len)?
         .into_iter()
         .filter_map(|e| {
             SectionKind::from_code(e.code).map(|kind| Section {
@@ -644,6 +658,79 @@ pub(crate) fn parse_sections(file: &[u8], h: &V5FileHeader) -> Result<Vec<Sectio
             })
         })
         .collect())
+}
+
+/// Parse a header and the tail of its file, fetched apart from the chunks.
+///
+/// The tail is every byte from `tail_start` to the end of the file: the
+/// sections and the directory. Checks the header hash, and that the directory
+/// and every known section lie inside the tail.
+///
+/// ### Params
+///
+/// * `head` - The first [`V5_HEADER_LEN`] bytes of the file
+/// * `tail` - The file from `tail_start` to its end
+/// * `tail_start` - Byte offset of `tail` in the file
+///
+/// ### Returns
+///
+/// The header and the known sections, offsets relative to the file, or
+/// [`ScDataErrors::V5HeaderInvalid`].
+pub(crate) fn parse_header_and_tail(
+    head: &[u8],
+    tail: &[u8],
+    tail_start: usize,
+) -> Result<(V5FileHeader, Vec<Section>), ScDataErrors> {
+    let bad = |why: &str| ScDataErrors::V5HeaderInvalid(why.to_string());
+    let h = V5FileHeader::parse(head)?;
+    let file_len = tail_start + tail.len();
+    let dir = dir_range(&h, file_len)?;
+    if dir.start < tail_start {
+        return Err(bad("section directory before the tail"));
+    }
+    let dir_bytes = &tail[dir.start - tail_start..dir.end - tail_start];
+    let stored = le_u64(head, HEADER_HASH.start);
+    let head: &[u8; V5_HEADER_LEN] = head[..V5_HEADER_LEN].try_into().expect("header length");
+    if stored != 0 && header_hash(head, dir_bytes) != stored {
+        return Err(bad(
+            "header checksum mismatch: the header or section directory is corrupt",
+        ));
+    }
+    let sections = known_sections(dir_bytes, file_len)?;
+    if sections.iter().any(|s| s.offset < tail_start) {
+        return Err(bad("section before the tail"));
+    }
+    Ok((h, sections))
+}
+
+/// Byte offset where the tail of a v5 file starts: the first section, or the
+/// directory when there is none.
+///
+/// Everything from there to the end of the file is what
+/// [`crate::store::chunk_index::CellChunkIndex::from_header_tail`] needs next
+/// to the header. Reads the header and the directory, nothing else.
+///
+/// ### Params
+///
+/// * `path` - A v5 store
+///
+/// ### Returns
+///
+/// The offset, or an error for a file that is not a valid v5 store.
+pub fn v5_tail_start(path: &str) -> Result<u64, ScDataErrors> {
+    let mut f = std::fs::File::open(path)?;
+    let file_len = f.metadata()?.len() as usize;
+    let mut head = [0u8; V5_HEADER_LEN];
+    f.read_exact(&mut head)?;
+    let h = V5FileHeader::parse(&head)?;
+    let range = dir_range(&h, file_len)?;
+    let mut dir = vec![0u8; range.len()];
+    f.seek(SeekFrom::Start(range.start as u64))?;
+    f.read_exact(&mut dir)?;
+    Ok(parse_directory(&dir, file_len)?
+        .iter()
+        .map(|e| e.offset)
+        .fold(h.dir_offset, u64::min))
 }
 
 /// Parse directory entries.
