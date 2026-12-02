@@ -197,8 +197,8 @@ def generate_seacells(
     The kernel is built on the embedding. The cached kNN is used unless
     `regenerate_knn` is set, none is cached, or `cells_to_use` narrows the
     cells; then it is built on the embedding. Archetypes that end up empty
-    are dropped. `other_data` holds `rss` per iteration and the store index
-    of each meta cell's `archetypes`.
+    are dropped. `other_data` holds `rss` per iteration, the store index
+    of each meta cell's `archetypes` and whether the fit `converged`.
 
     Args:
         sc: The experiment or a subset of it.
@@ -272,7 +272,11 @@ def _generate_seacells(
         seed,
         verbose,
     )
-    other = {"rss": res["rss"], "archetypes": res["archetypes"]}
+    other = {
+        "rss": res["rss"],
+        "archetypes": res["archetypes"],
+        "converged": res["converged"],
+    }
     return build_metacells(
         res, _var(sc), "seacell", cells_to_keep=sc.cells_to_keep, other_data=other
     )

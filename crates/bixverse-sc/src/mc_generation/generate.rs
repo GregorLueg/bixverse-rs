@@ -66,6 +66,8 @@ pub struct SeaCellsRes {
     pub rss: Vec<f32>,
     /// Store cell index of the archetype of each retained meta cell.
     pub archetypes: Vec<usize>,
+    /// Whether the fit converged before `max_iter`.
+    pub converged: bool,
 }
 
 /// MetaCells2 meta cells plus the per-cell and per-gene annotations.
@@ -466,12 +468,13 @@ where
         }
     };
 
-    let (_, groups_raw, archetypes_raw, rss) = fit(embd_mat, knn_idx, knn_dist)?;
+    let fitted = fit(embd_mat, knn_idx, knn_dist)?;
     let k = params.n_sea_cells;
 
-    let (groups, kept_archetypes): (Vec<Vec<usize>>, Vec<usize>) = groups_raw
+    let (groups, kept_archetypes): (Vec<Vec<usize>>, Vec<usize>) = fitted
+        .groups
         .into_iter()
-        .zip(archetypes_raw)
+        .zip(fitted.archetypes)
         .filter(|(group, _)| !group.is_empty())
         .unzip();
     if verbose > 0 && groups.len() < k {
@@ -496,8 +499,9 @@ where
     }
     Ok(SeaCellsRes {
         base,
-        rss,
+        rss: fitted.rss,
         archetypes,
+        converged: fitted.converged,
     })
 }
 
@@ -514,9 +518,13 @@ where
 ///
 /// ### Returns
 ///
-/// `(hard assignments per cell, metacell groupings, archetype cell indices, RSS
-/// history)`, one grouping and archetype per archetype the initialisation
-/// selected.
+/// The [`SeacellsFitResult`], one grouping and archetype per archetype the
+/// initialisation selected.
+///
+/// ### Errors
+///
+/// Invalid kNN graphs, bandwidths or `n_sea_cells` (see
+/// [`SEACells::construct_kernel_mat`]) and a non-finite RSS.
 pub fn seacells_fit(
     embd: MatRef<f32>,
     knn_idx: &[Vec<usize>],
@@ -526,7 +534,7 @@ pub fn seacells_fit(
     verbose: usize,
 ) -> Result<SeacellsFitResult, ScErrors> {
     let mut seacell = SEACells::new(embd.nrows(), params);
-    seacell.construct_kernel_mat(embd, knn_idx, knn_dist, verbose);
+    seacell.construct_kernel_mat(embd, knn_idx, knn_dist, verbose)?;
     match params.n_landmarks {
         Some(n_landmarks) => seacell.initialise_archetypes_landmark(
             embd,
@@ -539,16 +547,7 @@ pub fn seacells_fit(
         None => seacell.initialise_archetypes(knn_idx, knn_dist, verbose, seed as u64)?,
     }
     seacell.fit(seed, verbose)?;
-
-    let assignments = seacell.get_hard_assignments()?;
-    let archetypes = seacell.get_archetypes()?;
-    let groups = assignments_to_metacells(&assignments, archetypes.len());
-    Ok((
-        assignments,
-        groups,
-        archetypes,
-        seacell.get_rss_history().to_vec(),
-    ))
+    seacell.fit_result()
 }
 
 /// SuperCells over a cell-major store.
@@ -722,6 +721,144 @@ pub fn metacells2_on_store(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The 20 cell embedding from issue #139, row-major, two components.
+    const ISSUE_139_EMBD: [f32; 40] = [
+        -0.370_024_77,
+        0.994_078_7,
+        0.415_857_5,
+        -0.618_163_7,
+        0.672_140_8,
+        -1.450_049_5,
+        0.593_484_6,
+        -0.561_829_76,
+        0.631_453_1,
+        0.439_090_64,
+        -0.767_248_8,
+        0.528_368_8,
+        0.341_927_68,
+        -0.646_143_1,
+        2.001_150_6,
+        0.801_959_9,
+        -1.182_065_3,
+        -0.987_981_9,
+        0.316_831_7,
+        0.312_044_26,
+        -0.726_856_04,
+        1.215_877_9,
+        0.097_017_12,
+        -0.862_683_4,
+        -0.374_597_7,
+        -0.178_793_4,
+        -1.553_310_6,
+        -0.832_212_15,
+        -1.809_912,
+        -0.293_556_18,
+        0.612_639_5,
+        -1.285_850_6,
+        0.322_086_28,
+        -1.182_667,
+        -0.163_625_7,
+        -0.516_166,
+        -1.212_183_2,
+        -0.549_098_5,
+        -1.225_469_2,
+        0.293_510_74,
+    ];
+
+    #[test]
+    fn test_seacells_fit_many_metacells_on_few_cells() {
+        let embd = MatRef::from_row_major_slice(&ISSUE_139_EMBD, 20, 2);
+        let mut params = SEACellsParams {
+            n_sea_cells: 15,
+            ..Default::default()
+        };
+        params.knn_params.k = 15;
+        let (idx, dist) = knn_with_dist(embd, &params.knn_params, 42, 0).unwrap();
+        let res = seacells_fit(embd, &idx, &dist, &params, 42, 0).unwrap();
+        assert_eq!(res.archetypes.len(), 15);
+        assert_eq!(res.assignments.len(), 20);
+        let mut unique = res.archetypes.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), 15);
+    }
+
+    #[test]
+    fn test_seacells_fit_converged_matches_stopping_rule() {
+        let embd = MatRef::from_row_major_slice(&ISSUE_139_EMBD, 20, 2);
+        let mut params = SEACellsParams {
+            n_sea_cells: 4,
+            ..Default::default()
+        };
+        params.knn_params.k = 5;
+        let (idx, dist) = knn_with_dist(embd, &params.knn_params, 42, 0).unwrap();
+        let res = seacells_fit(embd, &idx, &dist, &params, 42, 0).unwrap();
+        let rss = &res.rss;
+        let n_iter = rss.len() - 1;
+        let rule = n_iter >= params.min_iter
+            && (rss[n_iter - 1] - rss[n_iter]).abs() < params.convergence_epsilon * rss[0];
+        assert_eq!(res.converged, rule);
+
+        let short = SEACellsParams {
+            max_iter: 1,
+            min_iter: 1,
+            convergence_epsilon: 0.0,
+            ..params.clone()
+        };
+        let res = seacells_fit(embd, &idx, &dist, &short, 42, 0).unwrap();
+        assert!(!res.converged);
+    }
+
+    #[test]
+    fn test_seacells_fit_rejects_bad_knn_and_params() {
+        let embd = MatRef::from_row_major_slice(&ISSUE_139_EMBD, 20, 2);
+        let mut params = SEACellsParams {
+            n_sea_cells: 4,
+            ..Default::default()
+        };
+        params.knn_params.k = 5;
+        let (idx, dist) = knn_with_dist(embd, &params.knn_params, 42, 0).unwrap();
+
+        let mut short_idx = idx.clone();
+        let mut short_dist = dist.clone();
+        short_idx[7].truncate(1);
+        short_dist[7].truncate(1);
+        assert!(matches!(
+            seacells_fit(embd, &short_idx, &short_dist, &params, 42, 0),
+            Err(ScErrors::SEACellsKnnShortRow { row: 7, .. })
+        ));
+
+        let mut zero_dist = dist.clone();
+        zero_dist[3].iter_mut().for_each(|d| *d = 0.0);
+        assert!(matches!(
+            seacells_fit(embd, &idx, &zero_dist, &params, 42, 0),
+            Err(ScErrors::SEACellsInvalidBandwidth { row: 3, .. })
+        ));
+
+        let mut bad_idx = idx.clone();
+        bad_idx[2][0] = 20;
+        assert!(matches!(
+            seacells_fit(embd, &bad_idx, &dist, &params, 42, 0),
+            Err(ScErrors::SEACellsKnnIndexOutOfRange {
+                row: 2,
+                index: 20,
+                ..
+            })
+        ));
+
+        let too_many = SEACellsParams {
+            n_sea_cells: 21,
+            ..params.clone()
+        };
+        assert!(matches!(
+            seacells_fit(embd, &idx, &dist, &too_many, 42, 0),
+            Err(ScErrors::SEACellsInvalidNSeaCells {
+                requested: 21,
+                n_cells: 20
+            })
+        ));
+    }
 
     #[test]
     fn test_resolve_cell_mapping_identity_and_narrowed() {

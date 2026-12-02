@@ -1,5 +1,32 @@
 # News
 
+## 0.13.0
+
+SEACells reports its errors instead of panicking. Results are unchanged at the
+same seed unless the initialisation used to come back short of `n_sea_cells`.
+
+### Breaking
+
+- `SeacellsFitResult` is a struct (`assignments`, `groups`, `archetypes`,
+  `rss`, `converged`) instead of a tuple; `SeaCellsRes` gains `converged`.
+- `SEACells::construct_kernel_mat()` returns a `Result` and rejects malformed
+  kNN graphs, zero or non-finite bandwidths and `n_sea_cells` outside
+  `1..=n_cells`.
+
+### Features
+
+- `store::chunk_index`: `CellChunkIndex` and `v5_tail_start()` decode the
+  cells of a v5 store whose chunk bytes are fetched by range, e.g. from object
+  storage.
+- `SEACells::has_converged()` and `SEACells::fit_result()`.
+
+### Fixes
+
+- SEACells greedy initialisation no longer panics when `n_sea_cells` is close
+  to the number of cells; it stops once the kernel is exhausted and the rest
+  is padded with random cells.
+- A non-finite SEACells RSS is an error.
+
 ## 0.12.0
 
 One in-memory reader for CSR and CSC input. Results are unchanged at the same

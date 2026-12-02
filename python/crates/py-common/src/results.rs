@@ -303,12 +303,14 @@ pub fn metacells_dict<'py>(py: Python<'py>, res: MetaCellsRes) -> PyResult<Bound
 ///
 /// ### Returns
 ///
-/// See [`metacells_dict`], plus `rss` and the store index of each `archetype`.
+/// See [`metacells_dict`], plus `rss`, the store index of each `archetype` and
+/// whether the fit `converged`.
 pub fn seacells_dict<'py>(py: Python<'py>, res: SeaCellsRes) -> PyResult<Bound<'py, PyDict>> {
     let archetypes: Vec<u32> = res.archetypes.iter().map(|&x| x as u32).collect();
     let d = metacells_dict(py, res.base)?;
     d.set_item("rss", res.rss.into_pyarray(py))?;
     d.set_item("archetypes", archetypes.into_pyarray(py))?;
+    d.set_item("converged", res.converged)?;
     Ok(d)
 }
 

@@ -45,7 +45,7 @@ use bixverse_rs::gpu::sc_gpu::kernels::seacells_kernels::{
 use bixverse_rs::gpu::sc_gpu::seacells_gpu::seacells_fit_gpu;
 use bixverse_rs::prelude::*;
 use bixverse_rs::single_cell::mc_generation::seacells::{
-    CpuFwArgminB, FwArgminB, SEACells, SEACellsParams, csr_column_segments,
+    CpuFwArgminB, FwArgminB, SEACells, SEACellsParams, SeacellsFitResult, csr_column_segments,
 };
 use bixverse_rs::single_cell::sc_processing::knn::{KnnParams, generate_knn_with_dist};
 
@@ -760,7 +760,9 @@ fn bench_end_to_end(n: usize, k: usize, knn: usize, device: &WgpuDevice) {
 
     let cpu_start = Instant::now();
     let mut cpu_model = SEACells::new(n, &params);
-    cpu_model.construct_kernel_mat(embedding.as_ref(), &knn_indices, &knn_distances, 0);
+    cpu_model
+        .construct_kernel_mat(embedding.as_ref(), &knn_indices, &knn_distances, 0)
+        .expect("kernel failed");
     cpu_model
         .initialise_archetypes(&knn_indices, &knn_distances, 0, SEED as u64)
         .expect("archetype init failed");
@@ -772,7 +774,11 @@ fn bench_end_to_end(n: usize, k: usize, knn: usize, device: &WgpuDevice) {
     let cpu_rss = cpu_model.get_rss_history().to_vec();
 
     let gpu_start = Instant::now();
-    let (gpu_assign, _, _, gpu_rss) = seacells_fit_gpu(
+    let SeacellsFitResult {
+        assignments: gpu_assign,
+        rss: gpu_rss,
+        ..
+    } = seacells_fit_gpu(
         embedding.as_ref(),
         &knn_indices,
         &knn_distances,
@@ -892,7 +898,7 @@ fn main() {
             let knn_distances = knn_distances.expect("distances requested");
 
             let start = Instant::now();
-            let (_, _, _, rss) = seacells_fit_gpu(
+            let SeacellsFitResult { rss, .. } = seacells_fit_gpu(
                 embedding.as_ref(),
                 &knn_indices,
                 &knn_distances,

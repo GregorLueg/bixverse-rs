@@ -295,6 +295,81 @@ pub enum ScErrors {
     #[error("SEACells: The model has not been fitted yet. Please run .fit()")]
     SEACellsModelNotFitted,
 
+    /// The SEACells kNN graph does not have one row per cell.
+    #[error("SEACells: the {what} rows number {got}, expected one per cell ({expected})")]
+    SEACellsKnnShape {
+        /// Which half of the kNN graph
+        what: &'static str,
+        /// Rows supplied
+        got: usize,
+        /// Number of cells
+        expected: usize,
+    },
+
+    /// A SEACells kNN row has a different number of indices and distances.
+    #[error("SEACells: kNN row {row} has {n_indices} indices but {n_distances} distances")]
+    SEACellsKnnRowMismatch {
+        /// The cell
+        row: usize,
+        /// Neighbour indices in the row
+        n_indices: usize,
+        /// Neighbour distances in the row
+        n_distances: usize,
+    },
+
+    /// A SEACells kNN row is too short to read the median distance from.
+    #[error(
+        "SEACells: kNN row {row} has {len} neighbours, the bandwidth needs at least {needed}; use a smaller k or an exact kNN method"
+    )]
+    SEACellsKnnShortRow {
+        /// The cell
+        row: usize,
+        /// Neighbours in the row
+        len: usize,
+        /// Neighbours the median distance needs
+        needed: usize,
+    },
+
+    /// A SEACells kNN neighbour index is not a cell.
+    #[error("SEACells: kNN row {row} holds neighbour {index}, but there are {n_cells} cells")]
+    SEACellsKnnIndexOutOfRange {
+        /// The cell
+        row: usize,
+        /// The offending neighbour index
+        index: usize,
+        /// Number of cells
+        n_cells: usize,
+    },
+
+    /// A SEACells RBF bandwidth is zero or not finite.
+    #[error(
+        "SEACells: the median kNN distance of cell {row} is {median}, its square is zero or not finite; check for duplicate cells or rescale the embedding"
+    )]
+    SEACellsInvalidBandwidth {
+        /// The cell
+        row: usize,
+        /// Its median kNN distance
+        median: f32,
+    },
+
+    /// The number of SEACells is not between one and the number of cells.
+    #[error(
+        "SEACells: n_sea_cells = {requested}, must be between 1 and the number of cells ({n_cells})"
+    )]
+    SEACellsInvalidNSeaCells {
+        /// Requested number of SEACells
+        requested: usize,
+        /// Number of cells
+        n_cells: usize,
+    },
+
+    /// The SEACells RSS turned NaN or infinite.
+    #[error("SEACells: the RSS is not finite at iteration {iter}")]
+    SEACellsNonFiniteRss {
+        /// Iteration, `0` for the initial RSS
+        iter: usize,
+    },
+
     /// The adaptive diffusion kernel came out with non-finite weights.
     ///
     /// Raised by

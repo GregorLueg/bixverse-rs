@@ -32,8 +32,7 @@ use crate::ffi::{
 };
 use crate::prelude::*;
 use bixverse_sc::mc_generation::seacells::{
-    FwArgminB, SEACells, SEACellsParams, SeacellsFitResult, assignments_to_metacells,
-    csr_column_segments,
+    FwArgminB, SEACells, SEACellsParams, SeacellsFitResult, csr_column_segments,
 };
 
 ////////////
@@ -515,9 +514,8 @@ impl FwArgminB for MlxFwArgminB {
 ///
 /// ### Returns
 ///
-/// `(hard assignments per cell, metacell groupings, archetype cell indices, RSS
-/// history)`, one grouping and one archetype per archetype the initialisation
-/// actually selected.
+/// The [SeacellsFitResult], one grouping and archetype per archetype the
+/// initialisation selected.
 ///
 /// ### References
 ///
@@ -533,7 +531,7 @@ pub fn seacells_fit_mlx(
     let n = pca.nrows();
 
     let mut model = SEACells::new(n, params);
-    model.construct_kernel_mat(pca, knn_indices, knn_distances, verbose);
+    model.construct_kernel_mat(pca, knn_indices, knn_distances, verbose)?;
 
     match params.n_landmarks {
         Some(n_landmarks) => model.initialise_archetypes_landmark(
@@ -548,17 +546,12 @@ pub fn seacells_fit_mlx(
     }
 
     // Initialisation dedups and can come back short of `n_sea_cells`.
-    let archetypes = model.get_archetypes()?;
-    let k = archetypes.len();
+    let k = model.get_archetypes()?.len();
 
     let mut backend = MlxFwArgminB::new(n, k)?;
     model.fit_with(seed, verbose, &mut backend)?;
 
-    let assignments = model.get_hard_assignments()?;
-    let metacells = assignments_to_metacells(&assignments, k);
-    let rss_history = model.get_rss_history().to_vec();
-
-    Ok((assignments, metacells, archetypes, rss_history))
+    Ok(model.fit_result()?)
 }
 
 ///////////

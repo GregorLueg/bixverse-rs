@@ -3,6 +3,21 @@
 Versions here track the Python package, not the `bixverse-rs` crate. A wheel
 reports the crate it vendored as `bixverse.__core_version__`.
 
+## 0.4.2
+
+Builds against the `bixverse-rs` workspace at 0.13.0.
+
+**Features**
+
+- SEACells meta cells carry `other_data["converged"]`.
+
+**Fixes**
+
+- SEACells raises on a malformed kNN graph, a zero or non-finite bandwidth or
+  an out of range `n_sea_cells` instead of panicking, and no longer panics
+  when `n_sea_cells` is close to the number of cells. Results are unchanged at
+  the same seed unless the initialisation used to come back short.
+
 ## 0.4.1
 
 Builds against the `bixverse-rs` workspace at 0.12.0.

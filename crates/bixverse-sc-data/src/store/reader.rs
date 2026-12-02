@@ -2132,7 +2132,7 @@ impl<T: BixverseNumeric + FromPrimitive> SparseFragment<T> {
 /// ### Returns
 ///
 /// `(raw, norm)`.
-fn wanted_layers(data_layer: &DataLayerReturn) -> (bool, bool) {
+pub(crate) fn wanted_layers(data_layer: &DataLayerReturn) -> (bool, bool) {
     (
         matches!(
             data_layer,

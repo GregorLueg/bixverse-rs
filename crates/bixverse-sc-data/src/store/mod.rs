@@ -5,6 +5,7 @@
 
 pub mod archive;
 pub mod chunk;
+pub mod chunk_index;
 pub mod convert;
 pub mod gene_file;
 pub mod in_memory;
