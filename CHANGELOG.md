@@ -39,6 +39,12 @@ tree above 4,096 cells. Everything else is unchanged, including the
   `bixverse-r`): numbat's expression-only copy number inference through
   cnv-sc-rs, streamed off the cell-major file (`run_cnv_sc`, `StoreBlocks`,
   `CnvScParamsSpec`).
+- `store::chunk_index`: `CellChunkIndex` also indexes v5 gene stores.
+  `decode_genes()` decodes fetched gene chunks into CSC, with an optional cell
+  subset, matching `read_genes_sparse()` on the file; `decode_gene_chunks()`
+  gives one `CscGeneChunk` each, matching `read_gene_parallel()`.
+  `decode_cells()` on a gene store and `decode_genes()` on a cell store return
+  `ReaderModeMismatch`.
 
 ## 0.13.0
 
