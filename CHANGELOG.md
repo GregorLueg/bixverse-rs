@@ -25,6 +25,7 @@ unchanged, including the `"nndescent"` self-kNN.
   `generate_knn_nndescent`.
 - `KnnParams` gains `pipnn_r` and `pipnn_ef_search`, `KnnParamsGpu` gains
   `pipnn_r`, and `KnnSearch` / `KnnSearchGpu` gain a PiPNN variant.
+- `CellChunkIndex` is now `StoreChunkIndex`, since it indexes gene stores too.
 
 ### Features
 
@@ -40,7 +41,7 @@ unchanged, including the `"nndescent"` self-kNN.
   (`pipnn_r`, `pipnn_ef_search`).
 - `sc_analysis::cnv` (feature `cnv`): numbat's expression-only copy number
   inference through cnv-sc-rs, streamed off the cell-major file.
-- `store::chunk_index`: `CellChunkIndex` also decodes v5 gene stores
+- `store::chunk_index`: `StoreChunkIndex` also decodes v5 gene stores
   (`decode_genes()`, `decode_gene_chunks()`).
 
 ## 0.13.0

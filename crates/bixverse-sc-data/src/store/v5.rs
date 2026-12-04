@@ -707,7 +707,7 @@ pub(crate) fn parse_header_and_tail(
 /// directory when there is none.
 ///
 /// Everything from there to the end of the file is what
-/// [`crate::store::chunk_index::CellChunkIndex::from_header_tail`] needs next
+/// [`crate::store::chunk_index::StoreChunkIndex::from_header_tail`] needs next
 /// to the header. Reads the header and the directory, nothing else.
 ///
 /// ### Params

@@ -1,10 +1,10 @@
 //! Byte ranges and decoding for the chunks of a v5 store whose bytes live
 //! elsewhere, such as object storage.
 //!
-//! [`CellChunkIndex`] is built from the header and the tail alone (see
+//! [`StoreChunkIndex`] is built from the header and the tail alone (see
 //! [`crate::store::v5::v5_tail_start`]). The caller fetches chunk byte ranges
-//! however it likes and hands them to [`CellChunkIndex::decode_cells`] (cell
-//! store) or [`CellChunkIndex::decode_genes`] (gene store). Nothing here does
+//! however it likes and hands them to [`StoreChunkIndex::decode_cells`] (cell
+//! store) or [`StoreChunkIndex::decode_genes`] (gene store). Nothing here does
 //! I/O.
 
 use indexmap::IndexSet;
@@ -23,10 +23,9 @@ use crate::store::v5::{
 /// Where the chunks of a v5 store sit, and what decoding them needs.
 ///
 /// Covers cell-based and gene-based stores written in index order (no
-/// original index lookup), so chunk `c` holds cell (or gene) `c`. The name
-/// predates gene stores.
+/// original index lookup), so chunk `c` holds cell (or gene) `c`.
 #[derive(Clone, Debug)]
-pub struct CellChunkIndex {
+pub struct StoreChunkIndex {
     /// Dimensions and orientation of the store.
     dims: StoreDims,
     /// Raw layers per chunk.
@@ -51,7 +50,7 @@ pub struct CellChunkIndex {
     cell_norm: Option<Vec<f32>>,
 }
 
-impl CellChunkIndex {
+impl StoreChunkIndex {
     /// Build the index from the header and the tail of a v5 cell or gene
     /// store.
     ///
@@ -487,9 +486,9 @@ mod tests {
     /// ### Returns
     ///
     /// The index.
-    fn index_of(file: &[u8], path: &str) -> CellChunkIndex {
+    fn index_of(file: &[u8], path: &str) -> StoreChunkIndex {
         let tail_start = v5_tail_start(path).unwrap();
-        CellChunkIndex::from_header_tail(
+        StoreChunkIndex::from_header_tail(
             &file[..V5_HEADER_LEN],
             &file[tail_start as usize..],
             tail_start,
@@ -564,7 +563,7 @@ mod tests {
     /// ### Returns
     ///
     /// One slice per gene.
-    fn gene_chunks<'a>(index: &CellChunkIndex, file: &'a [u8], genes: &[usize]) -> Vec<&'a [u8]> {
+    fn gene_chunks<'a>(index: &StoreChunkIndex, file: &'a [u8], genes: &[usize]) -> Vec<&'a [u8]> {
         genes
             .iter()
             .map(|&g| {
@@ -766,7 +765,7 @@ mod tests {
         // the directory is the last thing in the file
         let last = file.len() - 1;
         file[last] ^= 0xff;
-        let err = CellChunkIndex::from_header_tail(
+        let err = StoreChunkIndex::from_header_tail(
             &file[..V5_HEADER_LEN],
             &file[tail_start..],
             tail_start as u64,
