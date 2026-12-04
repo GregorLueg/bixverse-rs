@@ -7,6 +7,11 @@ scSLIDE sample trajectories. Existing results are unchanged at the same seed.
 ### Breaking
 
 - `ScErrors` gains a `ManifoldsRsError` variant.
+- `CompressedSparseData2::indptr` is `Vec<u64>` instead of `Vec<u32>`, so
+  matrices past `u32::MAX` stored values no longer overflow. Serialised blobs
+  from earlier versions still decode. GPU and MLX paths narrow with the new
+  `indptr_to_u32`, which errors (`IndptrExceedsU32`) past that limit. Requires
+  edge-rs 0.5.0.
 
 ### Features
 
