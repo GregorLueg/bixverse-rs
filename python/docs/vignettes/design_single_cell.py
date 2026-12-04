@@ -368,7 +368,7 @@ sc.obs(cols=["cell_id", "lib_size", "nnz"]).head(3)
 
 # %%
 lib_size = sc.obs(cols=["lib_size"])["lib_size"].to_numpy()[cells]
-row = np.repeat(np.arange(len(cells)), np.diff(indptr.astype(np.int64)))
+row = np.repeat(np.arange(len(cells)), np.diff(indptr))
 
 recomputed = np.log1p(
     raw.astype(np.float32)

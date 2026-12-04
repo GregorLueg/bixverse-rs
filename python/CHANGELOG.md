@@ -7,6 +7,12 @@ reports the crate it vendored as `bixverse.__core_version__`.
 
 Builds against the `bixverse-rs` workspace at 0.14.0.
 
+**Breaking**
+
+- CSR row pointers (`indptr`) cross the Rust boundary as `int64`, the scipy
+  and AnnData dtype, instead of `uint32`, so matrices past `2^32` stored values
+  work. `CsrMatrix` still accepts `uint32` and `uint64`.
+
 **Features**
 
 - `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map`: scSLIDE landmark
