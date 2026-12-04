@@ -3,7 +3,7 @@
 Versions here track the Python package, not the `bixverse-rs` crate. A wheel
 reports the crate it vendored as `bixverse.__core_version__`.
 
-## 0.4.3
+## 0.5.0
 
 Builds against the `bixverse-rs` workspace at 0.14.0 (ann-search-rs 0.14.0,
 bonsai-rs 0.5.0). Results can differ at the same seed for NN-Descent
