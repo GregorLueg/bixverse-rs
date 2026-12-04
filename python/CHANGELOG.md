@@ -26,6 +26,9 @@ Builds against the `bixverse-rs` workspace at 0.14.0.
   (GPU). `bv.embed` and `bvg.embed` take `ann="pipnn"` / `"pipnn_gpu"`.
 - NN-Descent cross-queries (BBKNN, Symphony, fastMNN) can differ at the same
   seed (ann-search-rs 0.14.0). The `"nndescent"` self-kNN is unchanged.
+- `bv.cnv.infer_cnv` and `CnvParams`: copy number inference against labelled
+  normal reference cells, out of core, with gene loci from a GTF or a frame.
+  Writes `cnv_reference`, `cnv_leaf`, `cnv_p_tumour` and `cnv_clone` to obs.
 
 ## 0.4.2
 

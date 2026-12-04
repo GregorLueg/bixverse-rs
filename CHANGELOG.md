@@ -2,7 +2,8 @@
 
 ## 0.14.0
 
-scSLIDE sample trajectories and the PiPNN kNN index. ann-search-rs 0.14.0,
+scSLIDE sample trajectories, the PiPNN kNN index and copy number inference
+over the store (cnv-sc-rs 0.2.0). ann-search-rs 0.14.0,
 manifolds-rs 0.11.0 and bonsai-rs 0.5.0. Results can differ at the same seed
 for NN-Descent cross-queries (BBKNN, Symphony, fastMNN) and the Bonsai start
 tree above 4,096 cells. Everything else is unchanged, including the
@@ -10,7 +11,8 @@ tree above 4,096 cells. Everything else is unchanged, including the
 
 ### Breaking
 
-- `ScErrors` gains a `ManifoldsRsError` variant.
+- `ScErrors` gains a `ManifoldsRsError` variant, and `CnvRsError` with the
+  `cnv` feature.
 - `CompressedSparseData2::indptr` is `Vec<u64>` instead of `Vec<u32>`, so
   matrices past `u32::MAX` stored values no longer overflow. Serialised blobs
   from earlier versions still decode. GPU and MLX paths narrow with the new
@@ -33,6 +35,10 @@ tree above 4,096 cells. Everything else is unchanged, including the
 - `"pipnn"` kNN method on the CPU (`KnnParams::pipnn_r`, `pipnn_ef_search`,
   `generate_knn_pipnn`) and on wgpu and MLX (`KnnParamsGpu::pipnn_r`, beam
   fields shared with CAGRA), self-kNN and cross-query alike.
+- `sc_analysis::cnv` (feature `cnv`, forwarded by the facade and
+  `bixverse-r`): numbat's expression-only copy number inference through
+  cnv-sc-rs, streamed off the cell-major file (`run_cnv_sc`, `StoreBlocks`,
+  `CnvScParamsSpec`).
 
 ## 0.13.0
 
