@@ -612,7 +612,7 @@ knn_dist = sc.cache.knn.distances
 other_batch = batch[knn_idx] != batch[:, None]
 
 conn = sc.cache.connectivities
-edge_rows = np.repeat(np.arange(conn.shape[0]), np.diff(conn.indptr))
+edge_rows = np.repeat(np.arange(conn.shape[0]), np.diff(conn.indptr.astype(np.int64)))
 cross_edge = batch[edge_rows] != batch[conn.indices]
 
 pl.DataFrame(

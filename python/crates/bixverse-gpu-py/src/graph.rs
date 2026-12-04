@@ -80,7 +80,7 @@ pub fn knn_with_dist<'py>(
 ///
 /// * `data` - `float32` edge weights of the symmetric CSR
 /// * `indices` - `uint32` column indices
-/// * `indptr` - `uint32` row pointers, `n + 1` of them
+/// * `indptr` - `uint64` row pointers, `n + 1` of them
 /// * `params` - Dict with the `LeidenParams` keys
 ///
 /// ### Returns
@@ -91,7 +91,7 @@ pub fn leiden<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u32>,
+    indptr: PyReadonlyArray1<'py, u64>,
     params: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
     ensure_plane_ops()?;

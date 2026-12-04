@@ -960,7 +960,7 @@ pub(crate) mod tests {
         let n_terms = rows[0].len();
         let mut data = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0_u32];
+        let mut indptr = vec![0u64];
         for row in rows {
             for (w, &v) in row.iter().enumerate() {
                 if v != 0.0 {
@@ -968,7 +968,7 @@ pub(crate) mod tests {
                     indices.push(w as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         CompressedSparseData2::from_parts(
             data,

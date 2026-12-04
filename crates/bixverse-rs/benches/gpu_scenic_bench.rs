@@ -214,7 +214,7 @@ fn make_csc_e2e(n_cells: usize, seed: u64) -> CompressedSparseData2<u16, f32> {
     CompressedSparseData2 {
         data,
         indices: indices.into_iter().map(|i| i as u32).collect(),
-        indptr: indptr.into_iter().map(|i| i as u32).collect(),
+        indptr: indptr.into_iter().map(|i| i as u64).collect(),
         cs_type: CompressedSparseFormat::Csc,
         data_2: Some(data_2),
         shape: (n_cells, n_cols),

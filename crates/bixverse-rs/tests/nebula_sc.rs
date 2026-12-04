@@ -157,7 +157,7 @@ fn build(seed: u64) -> Fixture {
     // CSC over (cells, genes): `indptr` walks the genes, `indices` holds cells.
     let mut data: Vec<u32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
-    let mut indptr: Vec<u32> = vec![0];
+    let mut indptr: Vec<u64> = vec![0];
     for gene in 0..N_GENES {
         for cell in 0..N_CELLS {
             let count = dense[gene * N_CELLS + cell];
@@ -166,7 +166,7 @@ fn build(seed: u64) -> Fixture {
                 indices.push(cell as u32);
             }
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
 
     // The normalised layer is never read by NEBULA, but the reader insists on

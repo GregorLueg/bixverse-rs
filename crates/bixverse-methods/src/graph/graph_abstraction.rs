@@ -366,7 +366,7 @@ mod tests {
             rows[a].push(b as u32);
         }
 
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
         let mut indices: Vec<u32> = Vec::new();
         let mut data: Vec<u8> = Vec::new();
         for row in rows.iter_mut() {
@@ -375,7 +375,7 @@ mod tests {
                 indices.push(j);
                 data.push(1);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n))
@@ -590,7 +590,7 @@ mod tests {
         // with nothing said about it.
         let data = vec![1u8; 7];
         let indices = vec![1u32, 2, 0, 2, 0, 0, 1];
-        let indptr = vec![0u32, 5, 2, 7];
+        let indptr = vec![0u64, 5, 2, 7];
         let graph = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (3, 3));
 
         assert!(matches!(
@@ -607,7 +607,7 @@ mod tests {
         // extendr boundary rather than erroring.
         let data = vec![1u8, 1];
         let indices = vec![1u32, 9];
-        let indptr = vec![0u32, 1, 2, 2];
+        let indptr = vec![0u64, 1, 2, 2];
         let graph = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (3, 3));
 
         assert!(matches!(

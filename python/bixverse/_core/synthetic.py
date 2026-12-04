@@ -141,7 +141,7 @@ def _csr(res: dict[str, Any]) -> CsrMatrix:
     return CsrMatrix(
         np.asarray(res["data"]).astype(np.float32),
         np.asarray(res["indices"], dtype=np.uint32),
-        np.asarray(res["indptr"], dtype=np.uint32),
+        np.asarray(res["indptr"], dtype=np.uint64),
         (int(res["nrow"]), int(res["ncol"])),
     )
 

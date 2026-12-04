@@ -108,7 +108,7 @@ pub struct PreparedBatch {
     /// Column (gene) indices, one per non-zero. `None` when dense.
     pub indices: Option<Vec<u32>>,
     /// Row pointers of length `n_rows + 1`. `None` when dense.
-    pub indptr: Option<Vec<u32>>,
+    pub indptr: Option<Vec<u64>>,
     /// Number of cells in this batch.
     pub n_rows: usize,
     /// Number of genes, i.e. the CSR width or the dense column stride.

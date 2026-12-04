@@ -175,7 +175,7 @@ where
         .collect();
     let rows: Vec<Vec<(u32, T)>> = blocks.into_iter().flatten().collect();
 
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     let mut indices = Vec::new();
     let mut data = Vec::new();
     for sr in &rows {
@@ -183,7 +183,7 @@ where
             indices.push(j);
             data.push(v);
         }
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
     CompressedSparseData2::new_csr(&data, &indices, &indptr, None::<&[T]>, (n_rows, n_cols))
 }
@@ -265,7 +265,7 @@ where
     T: BixverseFloat + Default,
 {
     let n_rows = rows.len();
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     let mut indices = Vec::new();
     let mut data = Vec::new();
     for row in rows {
@@ -275,7 +275,7 @@ where
                 data.push(v);
             }
         }
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
     CompressedSparseData2::new_csr(&data, &indices, &indptr, None::<&[T]>, (n_rows, n_cols))
 }

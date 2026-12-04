@@ -165,15 +165,16 @@ impl MlxCsr {
     /// The device copy, or `InvalidArgument` if the buffers disagree with
     /// `n_rows` or a size exceeds what MLX can index.
     pub(crate) fn new(
-        indptr: &[u32],
+        indptr: &[u64],
         indices: &[u32],
         values: &[f32],
         n_rows: usize,
     ) -> Result<Self, MlxErrors> {
         check_csr(indptr, indices, values, n_rows)?;
         let nnz = indices.len() as i32;
+        let indptr = indptr_to_u32(indptr).map_err(CoreErrors::from)?;
         Ok(Self {
-            indptr: Array::from_u32(indptr, &[indptr.len() as i32]),
+            indptr: Array::from_u32(&indptr, &[indptr.len() as i32]),
             indices: Array::from_u32(indices, &[nnz]),
             values: Array::from_f32(values, &[nnz]),
             n_rows,
@@ -181,7 +182,8 @@ impl MlxCsr {
     }
 
     /// Hand an owned CSR to MLX. Large host buffers are page aligned, so
-    /// Metal wraps them in place instead of copying.
+    /// Metal wraps them in place instead of copying. `indptr` is narrowed to
+    /// the kernels' `u32` on the way, a copy of only `n_rows + 1` entries.
     ///
     /// ### Params
     ///
@@ -194,13 +196,14 @@ impl MlxCsr {
     ///
     /// The device CSR, or `InvalidArgument` as [`MlxCsr::new`].
     pub(crate) fn from_vecs(
-        indptr: Vec<u32>,
+        indptr: Vec<u64>,
         indices: Vec<u32>,
         values: Vec<f32>,
         n_rows: usize,
     ) -> Result<Self, MlxErrors> {
         check_csr(&indptr, &indices, &values, n_rows)?;
         let (np, nnz) = (indptr.len() as i32, indices.len() as i32);
+        let indptr = indptr_to_u32(&indptr).map_err(CoreErrors::from)?;
         Ok(Self {
             indptr: Array::from_vec_u32(indptr, &[np]),
             indices: Array::from_vec_u32(indices, &[nnz]),
@@ -224,7 +227,7 @@ impl MlxCsr {
 /// `Ok(())`, or `InvalidArgument` if the buffers disagree with `n_rows` or a
 /// size exceeds what MLX can index.
 fn check_csr(
-    indptr: &[u32],
+    indptr: &[u64],
     indices: &[u32],
     values: &[f32],
     n_rows: usize,
@@ -422,10 +425,10 @@ mod tests {
     use crate::ffi::{eval_all, install_error_handler};
 
     /// Dense row-major to CSR.
-    fn dense_to_csr(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+    fn dense_to_csr(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for i in 0..n {
             for j in 0..m {
                 let v = a[i * m + j];
@@ -434,16 +437,16 @@ mod tests {
                     indices.push(j as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         (values, indices, indptr)
     }
 
     /// Dense row-major to CSC, i.e. the CSR of the transpose.
-    fn dense_to_csc(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+    fn dense_to_csc(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for j in 0..m {
             for i in 0..n {
                 let v = a[i * m + j];
@@ -452,7 +455,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         (values, indices, indptr)
     }
@@ -511,7 +514,7 @@ mod tests {
     /// Run the kernel on a host CSR.
     #[allow(clippy::too_many_arguments)]
     fn run(
-        csr: (Vec<f32>, Vec<u32>, Vec<u32>),
+        csr: (Vec<f32>, Vec<u32>, Vec<u64>),
         shape: (usize, usize),
         x: &[f32],
         col_a: &[f32],

@@ -193,7 +193,7 @@ mod tests {
             rows[b].push((a as u32, w));
         }
 
-        let mut indptr: Vec<u32> = Vec::with_capacity(n + 1);
+        let mut indptr: Vec<u64> = Vec::with_capacity(n + 1);
         let mut indices: Vec<u32> = Vec::new();
         let mut data: Vec<f64> = Vec::new();
         indptr.push(0);
@@ -203,7 +203,7 @@ mod tests {
                 indices.push(j);
                 data.push(w);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n))

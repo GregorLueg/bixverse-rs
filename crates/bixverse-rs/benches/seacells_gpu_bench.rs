@@ -188,14 +188,14 @@ fn shapes() -> Vec<Shape> {
 /// ### Returns
 ///
 /// `(values, indices, indptr)`.
-fn make_csr(n: usize, k: usize, density: f64, seed: usize) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+fn make_csr(n: usize, k: usize, density: f64, seed: usize) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
     let per_row = ((k as f64 * density).round() as usize).max(1);
     let stride = (k / per_row).max(1);
 
     let mut values = Vec::with_capacity(n * per_row);
     let mut indices = Vec::with_capacity(n * per_row);
     let mut indptr = Vec::with_capacity(n + 1);
-    indptr.push(0u32);
+    indptr.push(0u64);
 
     for row in 0..n {
         let phase = (row * 7 + seed) % stride;
@@ -205,7 +205,7 @@ fn make_csr(n: usize, k: usize, density: f64, seed: usize) -> (Vec<f32>, Vec<u32
             values.push((((row * 31 + col * 17 + seed) % 19) as f32 - 9.0) * 0.05);
             col += stride;
         }
-        indptr.push(values.len() as u32);
+        indptr.push(values.len() as u64);
     }
 
     (values, indices, indptr)
@@ -249,7 +249,7 @@ fn bench_b_shape(shape: Shape, device: &WgpuDevice) {
     let client = cubecl::Device::from(device.clone()).client();
     let Shape { n, k, density, .. } = shape;
 
-    let upload = |parts: (Vec<f32>, Vec<u32>, Vec<u32>)| {
+    let upload = |parts: (Vec<f32>, Vec<u32>, Vec<u64>)| {
         GpuCompressedSparseData::<f32>::from_parts(
             &parts.0,
             &parts.1,
@@ -484,7 +484,7 @@ fn make_a_prev_t(n: usize, k: usize, atoms: usize) -> CompressedSparseData2<f32>
     let mut values = Vec::with_capacity(n * atoms);
     let mut indices = Vec::with_capacity(n * atoms);
     let mut indptr = Vec::with_capacity(n + 1);
-    indptr.push(0u32);
+    indptr.push(0u64);
 
     for row in 0..n {
         let phase = (row * 11) % stride;
@@ -499,7 +499,7 @@ fn make_a_prev_t(n: usize, k: usize, atoms: usize) -> CompressedSparseData2<f32>
         for value in &mut values[start..] {
             *value /= sum;
         }
-        indptr.push(values.len() as u32);
+        indptr.push(values.len() as u64);
     }
 
     CompressedSparseData2::new_csr(&values, &indices, &indptr, None, (n, k))

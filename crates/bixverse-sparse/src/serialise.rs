@@ -264,4 +264,35 @@ mod tests {
             Err(SparseErrors::SliceIndexOutOfBounds { .. })
         ));
     }
+
+    /// A blob written while `indptr` was `Vec<u32>` reads into today's
+    /// `Vec<u64>`: the varint config encodes both widths to the same bytes, so
+    /// the format version did not need a bump.
+    #[test]
+    fn test_csr_bytes_u32_indptr_blob_decodes() {
+        #[derive(Serialize)]
+        struct CsrU32Indptr {
+            data: Vec<f32>,
+            indices: Vec<u32>,
+            indptr: Vec<u32>,
+            cs_type: CompressedSparseFormat,
+            data_2: Option<Vec<f64>>,
+            shape: (usize, usize),
+        }
+
+        let csr = small_csr();
+        let legacy = CsrU32Indptr {
+            data: csr.data.clone(),
+            indices: csr.indices.clone(),
+            indptr: csr.indptr.iter().map(|&p| p as u32).collect(),
+            cs_type: csr.cs_type,
+            data_2: csr.data_2.clone(),
+            shape: csr.shape,
+        };
+        let bytes = encode_with_header(CSR_MAGIC, [4, 8], &legacy).unwrap();
+        assert_eq!(bytes, csr.to_bytes().unwrap());
+
+        let back = CompressedSparseData2::<f32, f64>::from_bytes(&bytes).unwrap();
+        assert_eq!(back.indptr, csr.indptr);
+    }
 }

@@ -164,7 +164,7 @@ fn build_sparse(m: usize, n: usize, density: f64) -> (CompressedSparseData2<f32>
     let stride = (1.0 / density).round().max(1.0) as usize;
     let mut values: Vec<f32> = Vec::with_capacity(m * n / stride + m);
     let mut indices: Vec<u32> = Vec::with_capacity(m * n / stride + m);
-    let mut indptr: Vec<u32> = Vec::with_capacity(m + 1);
+    let mut indptr: Vec<u64> = Vec::with_capacity(m + 1);
     indptr.push(0);
 
     for i in 0..m {
@@ -176,7 +176,7 @@ fn build_sparse(m: usize, n: usize, density: f64) -> (CompressedSparseData2<f32>
             indices.push(j as u32);
             j += stride;
         }
-        indptr.push(values.len() as u32);
+        indptr.push(values.len() as u64);
     }
 
     let nnz = values.len();

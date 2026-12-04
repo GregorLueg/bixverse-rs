@@ -64,6 +64,18 @@ pub enum SparseErrors {
         got: usize,
     },
 
+    /// The matrix stores more values than a `u32` offset can address, so it
+    /// cannot be handed to a consumer that only takes `u32` offsets (GPU and
+    /// MLX kernels).
+    #[error(
+        "The sparse matrix stores {nnz} values, more than a u32 indptr can address ({}); process it in batches",
+        u32::MAX
+    )]
+    IndptrExceedsU32 {
+        /// Number of stored values
+        nnz: u64,
+    },
+
     /// Error if there is a dimension mismatch in terms of the two matrices
     #[error("The shape of the two sparse matrices must be the same.")]
     ShapeMismatchSparse,

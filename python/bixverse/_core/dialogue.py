@@ -566,7 +566,7 @@ def dialogue(
         obs = sc.obs()
         id_col = "meta_cell_id"
         # meta cells carry no `lib_size`, but the raw counts are in memory
-        rows = np.repeat(np.arange(sc.n_cells), np.diff(sc.raw.indptr))
+        rows = np.repeat(np.arange(sc.n_cells), np.diff(sc.raw.indptr.astype(np.int64)))
         default_quality = np.bincount(
             rows, weights=sc.raw.data.astype(np.float64), minlength=sc.n_cells
         )

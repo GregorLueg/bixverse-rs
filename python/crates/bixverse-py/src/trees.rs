@@ -85,7 +85,7 @@ pub fn sc_bonsai<'py>(
 ///
 /// * `data` - `float32` summed raw counts of the CSR
 /// * `indices` - `uint32` gene indices
-/// * `indptr` - `uint32` row pointers
+/// * `indptr` - `uint64` row pointers
 /// * `shape` - `(n_metacells, n_genes)`
 /// * `gene_indices` - 0-based candidate genes
 /// * `params` - `to_rust(BonsaiParams)`
@@ -101,7 +101,7 @@ pub fn mc_bonsai<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u32>,
+    indptr: PyReadonlyArray1<'py, u64>,
     shape: (usize, usize),
     gene_indices: PyReadonlyArray1<'py, u32>,
     params: &Bound<'py, PyAny>,

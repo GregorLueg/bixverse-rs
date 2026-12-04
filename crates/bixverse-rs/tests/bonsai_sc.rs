@@ -136,12 +136,12 @@ fn build_stores(sim: &Simulation, extra_empty: usize) -> Stores {
 ///
 /// CSC over `(cells, genes)`, raw counts only.
 fn as_metacell_matrix(sim: &Simulation) -> CompressedSparseData2<u32, f32> {
-    let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u32]);
+    let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u64]);
     for g in 0..sim.counts.n_genes() {
         let (idx, val) = sim.counts.gene(g);
         indices.extend_from_slice(idx);
         data.extend_from_slice(val);
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
     CompressedSparseData2::new_csc(
         &data,

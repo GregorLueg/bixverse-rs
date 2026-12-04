@@ -849,7 +849,7 @@ pub fn create_dialogue_synthetic_data(
     let mut data: Vec<u32> = Vec::new();
     let mut data_norm: Vec<f32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
-    let mut indptr: Vec<u32> = vec![0];
+    let mut indptr: Vec<u64> = vec![0];
     // CSC over genes, shape (cells, genes). Cells are laid out contiguously by
     // cell type above, so `cell / per_type` gives the owner directly.
     for gene in 0..n_genes {
@@ -873,7 +873,7 @@ pub fn create_dialogue_synthetic_data(
                 }
             }
         }
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
 
     let matrix = CompressedSparseData2::new_csc(

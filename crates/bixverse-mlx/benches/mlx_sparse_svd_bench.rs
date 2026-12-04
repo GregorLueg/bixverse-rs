@@ -127,13 +127,13 @@ fn hash01(a: usize, b: usize) -> f32 {
 /// ### Returns
 ///
 /// `(values, row indices, column pointers)` in CSC order.
-fn build_csc(shape: SvdShape) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+fn build_csc(shape: SvdShape) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
     let per_col = shape.n / DENSITY_DIVISOR;
     let nnz = per_col * shape.m;
     let mut values = Vec::with_capacity(nnz);
     let mut indices = Vec::with_capacity(nnz);
     let mut indptr = Vec::with_capacity(shape.m + 1);
-    indptr.push(0u32);
+    indptr.push(0u64);
 
     let loadings: Vec<f32> = (0..shape.m * N_LATENT)
         .map(|t| hash01(t, 0xFEED) - 0.5)
@@ -155,7 +155,7 @@ fn build_csc(shape: SvdShape) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
             let v: f32 = score.iter().zip(load).map(|(s, l)| s * l).sum();
             values.push(v + hash01(i, j.wrapping_add(0xA5A5)) + 0.1);
         }
-        indptr.push(values.len() as u32);
+        indptr.push(values.len() as u64);
     }
     (values, indices, indptr)
 }
@@ -172,7 +172,7 @@ fn build_csc(shape: SvdShape) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
 /// ### Returns
 ///
 /// `(means, standard deviations)`, both length `m`, deviations floored.
-fn column_stats(values: &[f32], indptr: &[u32], shape: SvdShape) -> (Vec<f32>, Vec<f32>) {
+fn column_stats(values: &[f32], indptr: &[u64], shape: SvdShape) -> (Vec<f32>, Vec<f32>) {
     let inv_n = 1.0 / shape.n as f64;
     (0..shape.m)
         .map(|j| {

@@ -492,7 +492,7 @@ mod tests {
         // their cells make it
         let mut data = x.data.clone();
         let mut indices = x.indices.clone();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let (mut d2, mut i2) = (Vec::new(), Vec::new());
         for i in 0..x.shape.0 {
             let (s, e) = (x.indptr[i] as usize, x.indptr[i + 1] as usize);
@@ -507,7 +507,7 @@ mod tests {
                 i2.push(c);
                 d2.push(v);
             }
-            indptr.push(i2.len() as u32);
+            indptr.push(i2.len() as u64);
         }
         std::mem::swap(&mut data, &mut d2);
         std::mem::swap(&mut indices, &mut i2);

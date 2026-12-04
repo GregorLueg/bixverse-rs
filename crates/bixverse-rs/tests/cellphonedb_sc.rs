@@ -73,7 +73,7 @@ fn fixture_matrix() -> CompressedSparseData2<u32, f32> {
     let mut rng = Lcg(LCG_SEED);
     let mut data_2: Vec<f32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
-    let mut indptr: Vec<u32> = vec![0];
+    let mut indptr: Vec<u64> = vec![0];
     for g in 0..GENES.len() {
         for (c, &k) in labels.iter().enumerate() {
             let u = rng.next();
@@ -83,7 +83,7 @@ fn fixture_matrix() -> CompressedSparseData2<u32, f32> {
                 indices.push(c as u32);
             }
         }
-        indptr.push(data_2.len() as u32);
+        indptr.push(data_2.len() as u64);
     }
     let data: Vec<u32> = data_2.iter().map(|&v| (v * 8.0) as u32).collect();
     CompressedSparseData2::new_csc(

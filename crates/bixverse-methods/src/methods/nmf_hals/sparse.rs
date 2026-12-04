@@ -418,7 +418,7 @@ mod tests {
     fn fixture_csr() -> (CompressedSparseData2<f64, f64>, Mat<f64>) {
         let data = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         let indices: Vec<u32> = vec![0, 2, 1, 3, 0, 3];
-        let indptr: Vec<u32> = vec![0, 2, 4, 6];
+        let indptr: Vec<u64> = vec![0, 2, 4, 6];
         let csr =
             CompressedSparseData2::<f64, f64>::new_csr(&data, &indices, &indptr, None, (3, 4));
         let dense = Mat::from_fn(3, 4, |i, j| match (i, j) {
@@ -446,7 +446,7 @@ mod tests {
         data.extend(std::iter::repeat_n(1.0f32, n_ones));
         let nnz = data.len();
         let indices: Vec<u32> = (0..nnz as u32).collect();
-        let indptr: Vec<u32> = vec![0, nnz as u32];
+        let indptr: Vec<u64> = vec![0, nnz as u64];
         let csr =
             CompressedSparseData2::<f32, f32>::new_csr(&data, &indices, &indptr, None, (1, nnz));
 
@@ -480,7 +480,7 @@ mod tests {
     fn rejects_negative() {
         let data = vec![1.0, -2.0];
         let indices: Vec<u32> = vec![0, 1];
-        let indptr: Vec<u32> = vec![0, 2];
+        let indptr: Vec<u64> = vec![0, 2];
         let csr =
             CompressedSparseData2::<f64, f64>::new_csr(&data, &indices, &indptr, None, (1, 2));
         let err = SparseInput::<f64, f64>::from_primary(&csr).unwrap_err();
@@ -492,7 +492,7 @@ mod tests {
     fn rejects_non_finite() {
         let data = vec![1.0, f64::NAN];
         let indices: Vec<u32> = vec![0, 1];
-        let indptr: Vec<u32> = vec![0, 2];
+        let indptr: Vec<u64> = vec![0, 2];
         let csr =
             CompressedSparseData2::<f64, f64>::new_csr(&data, &indices, &indptr, None, (1, 2));
         let err = SparseInput::<f64, f64>::from_primary(&csr).unwrap_err();
@@ -543,7 +543,7 @@ mod tests {
         // Same logical matrix but constructed as CSC.
         let data = vec![1.0, 5.0, 3.0, 2.0, 4.0, 6.0];
         let indices: Vec<u32> = vec![0, 2, 1, 0, 1, 2];
-        let indptr: Vec<u32> = vec![0, 2, 3, 4, 6];
+        let indptr: Vec<u64> = vec![0, 2, 3, 4, 6];
         let csc =
             CompressedSparseData2::<f64, f64>::new_csc(&data, &indices, &indptr, None, (3, 4));
         let dense = Mat::from_fn(3, 4, |i, j| match (i, j) {
@@ -578,7 +578,7 @@ mod tests {
         let data = vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0];
         let data_2 = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         let indices: Vec<u32> = vec![0, 2, 1, 3, 0, 3];
-        let indptr: Vec<u32> = vec![0, 2, 4, 6];
+        let indptr: Vec<u64> = vec![0, 2, 4, 6];
         let csr = CompressedSparseData2::<f64, f64>::new_csr(
             &data,
             &indices,

@@ -185,7 +185,7 @@ where
     /// The indices of the data points
     pub indices: Vec<u32>,
     /// The indptr of the data points
-    pub indptr: Vec<u32>,
+    pub indptr: Vec<u64>,
     /// Enum defining if the data is stored in CSC or CSR, see
     /// [CompressedSparseFormat]
     pub cs_type: CompressedSparseFormat,
@@ -217,7 +217,7 @@ where
     pub fn new_csc(
         data: &[T],
         indices: &[u32],
-        indptr: &[u32],
+        indptr: &[u64],
         data2: Option<&[U]>,
         shape: (usize, usize),
     ) -> Self {
@@ -247,7 +247,7 @@ where
     pub fn new_csr(
         data: &[T],
         indices: &[u32],
-        indptr: &[u32],
+        indptr: &[u64],
         data2: Option<&[U]>,
         shape: (usize, usize),
     ) -> Self {
@@ -282,7 +282,7 @@ where
     pub fn from_parts(
         data: Vec<T>,
         indices: Vec<u32>,
-        indptr: Vec<u32>,
+        indptr: Vec<u64>,
         data2: Option<Vec<U>>,
         cs_type: CompressedSparseFormat,
         shape: (usize, usize),
@@ -486,7 +486,7 @@ where
         let mut seen = vec![false; major];
 
         let mut indptr = Vec::with_capacity(keep.len() + 1);
-        indptr.push(0u32);
+        indptr.push(0u64);
         let mut indices = Vec::new();
         let mut data = Vec::new();
         let mut data_2 = self.data_2.as_ref().map(|_| Vec::new());
@@ -510,7 +510,7 @@ where
             if let (Some(dst), Some(src)) = (data_2.as_mut(), self.data_2.as_ref()) {
                 dst.extend_from_slice(&src[s..e]);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         let shape = match self.cs_type {
@@ -560,7 +560,7 @@ where
 
         let major = self.major_dim();
         let mut indptr = Vec::with_capacity(major + 1);
-        indptr.push(0u32);
+        indptr.push(0u64);
         let mut indices = Vec::new();
         let mut data = Vec::new();
         let mut data_2 = self.data_2.as_ref().map(|_| Vec::new());
@@ -583,7 +583,7 @@ where
                     dst.push(src[p]);
                 }
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         let shape = match self.cs_type {
@@ -683,7 +683,7 @@ where
 
         let mut data = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = Vec::with_capacity(major + 1);
+        let mut indptr: Vec<u64> = Vec::with_capacity(major + 1);
         indptr.push(0);
 
         for outer in 0..major {
@@ -697,7 +697,7 @@ where
                     indices.push(inner as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         Self::from_parts(data, indices, indptr, None, format, (nrows, ncols))
@@ -911,7 +911,7 @@ where
 ///
 /// * `indptr` - Counts shifted by one, i.e. `indptr[i + 1]` holds the count of
 ///   run `i` and `indptr[0]` is zero. Becomes the usual `indptr`.
-fn cumulate_indptr(indptr: &mut [u32]) {
+fn cumulate_indptr(indptr: &mut [u64]) {
     for i in 1..indptr.len() {
         indptr[i] += indptr[i - 1];
     }
@@ -920,6 +920,28 @@ fn cumulate_indptr(indptr: &mut [u32]) {
 //////////////////////////////////
 // Structures: public functions //
 //////////////////////////////////
+
+/// Narrow an `indptr` to `u32`, for consumers that only take `u32` offsets
+/// (GPU and MLX kernels, upstream crates).
+///
+/// Only the last offset is checked, so `indptr` must be non-decreasing, which
+/// every validated matrix is.
+///
+/// ### Params
+///
+/// * `indptr` - The offsets to narrow
+///
+/// ### Returns
+///
+/// The offsets as `u32`, or [SparseErrors::IndptrExceedsU32] if the last one
+/// does not fit.
+pub fn indptr_to_u32(indptr: &[u64]) -> Result<Vec<u32>, SparseErrors> {
+    let nnz = indptr.last().copied().unwrap_or(0);
+    if nnz > u32::MAX as u64 {
+        return Err(SparseErrors::IndptrExceedsU32 { nnz });
+    }
+    Ok(indptr.iter().map(|&p| p as u32).collect())
+}
 
 /// Helper function to parse compressed sparse format
 ///
@@ -1110,12 +1132,12 @@ fn transpose_cursors<T, U>(
     sparse_data: &CompressedSparseData2<T, U>,
     chunks: &[(usize, usize)],
     new_major: usize,
-) -> (Vec<u32>, Vec<u32>, bool)
+) -> (Vec<u64>, Vec<u64>, bool)
 where
     T: BixverseNumeric,
     U: BixverseNumeric,
 {
-    let mut cursors = vec![0u32; chunks.len() * new_major];
+    let mut cursors = vec![0u64; chunks.len() * new_major];
 
     let sorted = chunks
         .par_iter()
@@ -1136,7 +1158,7 @@ where
         .reduce(|| true, |a, b| a && b);
 
     // column sums of the histograms give the entries per new-major index
-    let mut new_indptr = vec![0u32; new_major + 1];
+    let mut new_indptr = vec![0u64; new_major + 1];
     for counts in cursors.chunks(new_major.max(1)) {
         for (total, &count) in new_indptr[1..].iter_mut().zip(counts.iter()) {
             *total += count;
@@ -1147,7 +1169,7 @@ where
     // rewrite the counts as absolute starts. Both the cursor row and the
     // running offsets are swept contiguously, so this stays cache-friendly
     // even when the new major axis is hundreds of thousands long.
-    let mut running: Vec<u32> = new_indptr[..new_major].to_vec();
+    let mut running: Vec<u64> = new_indptr[..new_major].to_vec();
     for counts in cursors.chunks_mut(new_major.max(1)) {
         for (count, offset) in counts.iter_mut().zip(running.iter_mut()) {
             let start = *offset;
@@ -1177,7 +1199,7 @@ where
 fn transpose_scatter<T, U>(
     sparse_data: &CompressedSparseData2<T, U>,
     chunks: &[(usize, usize)],
-    cursors: &mut [u32],
+    cursors: &mut [u64],
     new_major: usize,
     band: Option<usize>,
     out_indices: &mut [u32],
@@ -1508,7 +1530,7 @@ where
     let final_nnz = merged_entries.len();
     let mut data = Vec::with_capacity(final_nnz);
     let mut indices = Vec::with_capacity(final_nnz);
-    let mut indptr = vec![0u32; n_rows + 1];
+    let mut indptr = vec![0u64; n_rows + 1];
 
     for &(row, col, val) in &merged_entries {
         data.push(val);
@@ -1548,7 +1570,7 @@ where
 
     let mut data = Vec::with_capacity(nnz);
     let mut indices: Vec<u32> = Vec::with_capacity(nnz);
-    let mut indptr = vec![0u32; n_rows + 1];
+    let mut indptr = vec![0u64; n_rows + 1];
 
     // unsafe to squeeze out performance...
     unsafe {
@@ -1557,7 +1579,7 @@ where
 
         let data_ptr: *mut T = data.as_mut_ptr();
         let indices_ptr: *mut u32 = indices.as_mut_ptr();
-        let indptr_ptr: *mut u32 = indptr.as_mut_ptr();
+        let indptr_ptr: *mut u64 = indptr.as_mut_ptr();
 
         for i in 0..nnz {
             *data_ptr.add(i) = *vals.get_unchecked(i);
@@ -1616,7 +1638,7 @@ where
         "undirected_edges_to_csr wants strictly ascending, deduplicated (lo, hi)"
     );
 
-    let mut indptr = vec![0u32; n + 1];
+    let mut indptr = vec![0u64; n + 1];
     for &(lo, hi, _) in edges {
         indptr[lo as usize + 1] += 1;
         indptr[hi as usize + 1] += 1;
@@ -1626,7 +1648,7 @@ where
     let nnz = 2 * edges.len();
     let mut indices = vec![0u32; nnz];
     let mut data = vec![T::default(); nnz];
-    let mut cursor: Vec<u32> = indptr[..n].to_vec();
+    let mut cursor: Vec<u64> = indptr[..n].to_vec();
 
     for &(lo, hi, v) in edges {
         let pos = cursor[hi as usize] as usize;
@@ -1883,14 +1905,14 @@ where
         .collect();
 
     let nnz: usize = chunks.iter().map(|(c, _, _)| c.len()).sum();
-    let mut indptr: Vec<u32> = Vec::with_capacity(n_rows + 1);
+    let mut indptr: Vec<u64> = Vec::with_capacity(n_rows + 1);
     let mut indices: Vec<u32> = Vec::with_capacity(nnz);
     let mut data: Vec<T> = Vec::with_capacity(nnz);
     indptr.push(0);
     for (cols, vals, lengths) in chunks {
         let mut running = *indptr.last().unwrap_or(&0);
         for len in lengths {
-            running += len;
+            running += len as u64;
             indptr.push(running);
         }
         indices.extend_from_slice(&cols);
@@ -2290,13 +2312,13 @@ where
 
     let total_nnz: usize = chunks.iter().map(|(i, _, _)| i.len()).sum();
 
-    let mut indptr: Vec<u32> = Vec::with_capacity(nrows + 1);
+    let mut indptr: Vec<u64> = Vec::with_capacity(nrows + 1);
     indptr.push(0);
     let mut running = 0usize;
     for (_, _, lengths) in &chunks {
         for &len in lengths {
             running += len;
-            indptr.push(running as u32);
+            indptr.push(running as u64);
         }
     }
 
@@ -2463,7 +2485,7 @@ mod tests {
         let data: Vec<f64> = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
         let data2: Vec<f64> = data.iter().map(|v| v * 10.0).collect();
         let indices: Vec<u32> = vec![0, 2, 1, 0, 1, 3, 2, 3];
-        let indptr: Vec<u32> = vec![0, 2, 3, 3, 6, 8];
+        let indptr: Vec<u64> = vec![0, 2, 3, 3, 6, 8];
 
         CompressedSparseData2::new_csr(&data, &indices, &indptr, Some(&data2), (5, 4))
     }
@@ -2505,7 +2527,7 @@ mod tests {
     fn test_transpose_unsorted_runs_ignore_band() {
         let data: Vec<f64> = vec![1.0, 2.0, 3.0, 4.0, 5.0];
         let indices: Vec<u32> = vec![2, 0, 3, 1, 0];
-        let indptr: Vec<u32> = vec![0, 2, 4, 5];
+        let indptr: Vec<u64> = vec![0, 2, 4, 5];
         let csr =
             CompressedSparseData2::<f64, f64>::new_csr(&data, &indices, &indptr, None, (3, 4));
 
@@ -2635,7 +2657,7 @@ mod tests {
         let bad_indptr = CompressedSparseData2::new_csr(
             &[1.0f64; 7],
             &[1u32, 2, 0, 2, 0, 0, 1],
-            &[0u32, 5, 2, 7],
+            &[0u64, 5, 2, 7],
             None,
             (3, 3),
         );
@@ -2649,7 +2671,7 @@ mod tests {
         let bad_index = CompressedSparseData2::new_csr(
             &[1.0f64, 1.0],
             &[1u32, 9],
-            &[0u32, 1, 2, 2],
+            &[0u64, 1, 2, 2],
             None,
             (3, 3),
         );
@@ -2660,7 +2682,7 @@ mod tests {
 
         // indptr of the wrong length for the declared row count.
         let short_indptr =
-            CompressedSparseData2::new_csr(&[1.0f64], &[1u32], &[0u32, 1], None, (3, 3));
+            CompressedSparseData2::new_csr(&[1.0f64], &[1u32], &[0u64, 1], None, (3, 3));
         assert!(matches!(
             validate_square_csr(&short_indptr),
             Err(SparseErrors::MalformedCsr(_))
@@ -2670,7 +2692,7 @@ mod tests {
         let short_tail = CompressedSparseData2::new_csr(
             &[1.0f64, 1.0],
             &[1u32, 0],
-            &[0u32, 1, 1, 1],
+            &[0u64, 1, 1, 1],
             None,
             (3, 3),
         );
@@ -2730,7 +2752,7 @@ mod tests {
         // isolated as far as a row-stochastic normalisation is concerned.
         let data = vec![1.0f64, 3.0, 0.0];
         let indices = vec![0u32, 2, 1];
-        let indptr = vec![0u32, 2, 2, 3];
+        let indptr = vec![0u64, 2, 2, 3];
         let mut csr = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (3, 3));
 
         match normalise_csr_rows_l1(&mut csr) {
@@ -2747,7 +2769,7 @@ mod tests {
     fn test_normalise_csr_rows_l1_rows_sum_to_one() {
         let data = vec![1.0f64, 3.0, 2.0, 2.0, 5.0];
         let indices = vec![0u32, 2, 1, 2, 0];
-        let indptr = vec![0u32, 2, 4, 5];
+        let indptr = vec![0u64, 2, 4, 5];
         let mut csr = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (3, 3));
 
         normalise_csr_rows_l1(&mut csr).unwrap();
@@ -2760,5 +2782,19 @@ mod tests {
         }
         assert_relative_eq!(csr.data[0], 0.25, epsilon = 1e-12);
         assert_relative_eq!(csr.data[1], 0.75, epsilon = 1e-12);
+    }
+
+    /// Offsets past `u32::MAX` are refused, ones that fit narrow unchanged.
+    /// Only the offsets are needed, so this covers the big case at no cost.
+    #[test]
+    fn test_indptr_to_u32_boundary() {
+        let fits = vec![0u64, 3, u32::MAX as u64];
+        assert_eq!(indptr_to_u32(&fits).unwrap(), vec![0u32, 3, u32::MAX]);
+
+        let past = vec![0u64, 3, u32::MAX as u64 + 1];
+        assert!(matches!(
+            indptr_to_u32(&past),
+            Err(SparseErrors::IndptrExceedsU32 { nnz }) if nnz == u32::MAX as u64 + 1
+        ));
     }
 }

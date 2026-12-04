@@ -220,7 +220,7 @@ mod tests {
     fn build_csc(n: usize, m: usize) -> CompressedSparseData2<f32, f32> {
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let mut state = 12345u64;
         for j in 0..m {
             for i in 0..n {
@@ -233,7 +233,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         CompressedSparseData2::<f32, f32>::new_csc(
             &values,

@@ -146,13 +146,13 @@ where
 
     let mut data = Vec::new();
     let mut indices = Vec::new();
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     for profile in profiles {
         for (g, c) in profile {
             indices.push(g);
             data.push(c);
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
     let sizes = members_of_metacell.iter().map(|m| m.len() as f32).collect();
     Ok((
@@ -179,13 +179,13 @@ mod tests {
     fn csr(rows: &[&[(u32, u32)]], n_genes: usize) -> CompressedSparseData2<u32, f32> {
         let mut data = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for row in rows {
             for &(g, v) in *row {
                 indices.push(g);
                 data.push(v);
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         CompressedSparseData2 {
             data,

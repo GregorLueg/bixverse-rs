@@ -151,7 +151,7 @@ pub fn bbknn_out<'py>(
 
     let idx: Vec<u32> = idx.into_iter().flatten().map(|j| j as u32).collect();
     let dist: Vec<f32> = dist.into_iter().flatten().collect();
-    let mut indptr: Vec<u32> = Vec::with_capacity(n + 1);
+    let mut indptr: Vec<u64> = Vec::with_capacity(n + 1);
     let mut cols: Vec<u32> = Vec::new();
     let mut data: Vec<f32> = Vec::new();
     indptr.push(0);
@@ -159,7 +159,7 @@ pub fn bbknn_out<'py>(
         let (nbrs, ws) = graph.get_neighbours_raw(i);
         cols.extend_from_slice(nbrs);
         data.extend_from_slice(ws);
-        indptr.push(cols.len() as u32);
+        indptr.push(cols.len() as u64);
     }
     Ok((
         flat_array(py, idx, n, k)?,

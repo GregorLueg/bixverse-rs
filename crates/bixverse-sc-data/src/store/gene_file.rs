@@ -567,12 +567,12 @@ mod tests {
     fn reference(cell_path: &str) -> Vec<(Vec<u32>, Vec<u32>, Vec<u32>)> {
         let reader = ParallelSparseReader::new(cell_path).unwrap();
         let h = reader.dims();
-        let (mut data, mut data2, mut idx, mut indptr) = (vec![], vec![], vec![], vec![0u32]);
+        let (mut data, mut data2, mut idx, mut indptr) = (vec![], vec![], vec![], vec![0u64]);
         for cell in reader.get_all_cells().unwrap() {
             data.extend(cell.data_raw.iter());
             data2.extend_from_slice(&cell.data_norm);
             idx.extend(cell.indices.iter().copied());
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         let csr = CompressedSparseData2::new_csr(
             &data,

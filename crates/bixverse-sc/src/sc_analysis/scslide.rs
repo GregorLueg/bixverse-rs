@@ -455,7 +455,7 @@ fn read_gene_subset<S: SingleCellReading>(
     gene_pos: &[usize],
     n_cols: usize,
 ) -> Result<CompressedSparseData2<f64>, ScErrors> {
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     let mut indices = Vec::new();
     let mut data = Vec::new();
     for batch in rows.chunks(SLIDE_CELL_BATCH) {
@@ -473,7 +473,7 @@ fn read_gene_subset<S: SingleCellReading>(
                 indices.push(c);
                 data.push(v);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
     }
     Ok(CompressedSparseData2::from_parts(
@@ -550,7 +550,7 @@ fn scaled_design(
     for (k, &c) in cols.iter().enumerate() {
         col_pos[c] = k;
     }
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     let mut indices = Vec::new();
     let mut data = Vec::new();
     for &i in rows {
@@ -563,7 +563,7 @@ fn scaled_design(
             indices.push(c as u32);
             data.push(v / sds[c]);
         }
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
     CompressedSparseData2::from_parts(
         data,

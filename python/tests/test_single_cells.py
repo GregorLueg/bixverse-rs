@@ -274,7 +274,7 @@ def test_get_counts_matches_the_written_store(exp):
     cells, genes = np.array([30, 4, 17]), np.array([11, 0, 5])
     c = bv.get_counts(sc, cells=cells, genes=genes)
     assert c.matrix.shape == (3, 3)
-    assert c.matrix.indptr.dtype == np.uint32
+    assert c.matrix.indptr.dtype == np.uint64
     np.testing.assert_array_equal(c.scipy_csr().toarray(), dense[np.ix_(cells, genes)])
     np.testing.assert_array_equal(c.cells, cells)
 

@@ -864,7 +864,7 @@ mod tests {
             10.0, 12.0, 9.0, 11.0, 10.0, 13.0, // gene 3
         ];
         let indices: Vec<u32> = vec![0, 2, 4, 0, 1, 2, 3, 4, 5, 5, 0, 1, 2, 3, 4, 5];
-        let indptr: Vec<u32> = vec![0, 3, 9, 10, 16];
+        let indptr: Vec<u64> = vec![0, 3, 9, 10, 16];
 
         CompressedSparseData2::new_csc(&data, &indices, &indptr, None::<&[f32]>, (6, 4))
     }

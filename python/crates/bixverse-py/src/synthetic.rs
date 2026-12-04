@@ -73,7 +73,7 @@ fn configs(cell_configs: &Bound<'_, PyAny>) -> PyResult<Vec<CellTypeConfig>> {
 ///
 /// ### Returns
 ///
-/// `data`, `indices`, `indptr` (CSR over cells, `uint32`), `nrow`, `ncol`,
+/// `data`, `indices` (`uint32`), `indptr` (`uint64`; CSR over cells), `nrow`, `ncol`,
 /// `cell_type_indices`, `batch_indices` and `sample_indices` (`None` unless
 /// both sample arguments are given).
 #[pyfunction]

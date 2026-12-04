@@ -103,7 +103,7 @@ impl PyCellReader {
     /// ### Returns
     ///
     /// `(data, indices, indptr, (n_rows, n_cols))`: `f32` values, `uint32`
-    /// column indices and `uint32` row pointers. An exception for a gene-major
+    /// column indices and `uint64` row pointers. An exception for a gene-major
     /// store, an unknown layer, or an out-of-range or repeated index.
     #[pyo3(signature = (cells, layer = "raw", genes = None))]
     fn read_csr<'py>(

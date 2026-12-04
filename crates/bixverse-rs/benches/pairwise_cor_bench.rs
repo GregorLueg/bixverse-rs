@@ -211,7 +211,7 @@ fn csc_from_columns(columns: &[Vec<f32>]) -> CompressedSparseData2<f32, f32> {
     let n_cells = columns[0].len();
     let mut data: Vec<f32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
-    let mut indptr: Vec<u32> = vec![0];
+    let mut indptr: Vec<u64> = vec![0];
     for col in columns {
         for (i, &v) in col.iter().enumerate() {
             if v != 0.0 {
@@ -219,7 +219,7 @@ fn csc_from_columns(columns: &[Vec<f32>]) -> CompressedSparseData2<f32, f32> {
                 indices.push(i as u32);
             }
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
     let data_2 = data.clone();
     CompressedSparseData2::new_csc(

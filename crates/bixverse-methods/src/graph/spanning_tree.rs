@@ -204,7 +204,7 @@ mod tests {
             rows[b].push((a as u32, w));
         }
 
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
         let mut indices: Vec<u32> = Vec::new();
         let mut data: Vec<f64> = Vec::new();
         for row in rows.iter_mut() {
@@ -213,7 +213,7 @@ mod tests {
                 indices.push(j);
                 data.push(w);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n))
@@ -235,7 +235,7 @@ mod tests {
             rows[b].push((a as u32, w));
         }
 
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
         let mut indices: Vec<u32> = Vec::new();
         let mut data: Vec<f64> = Vec::new();
         for row in rows.iter() {
@@ -243,7 +243,7 @@ mod tests {
                 indices.push(j);
                 data.push(w);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n))
@@ -336,7 +336,7 @@ mod tests {
         // and the maximum forest 5.0.
         let data = vec![5.0f64, 1.0];
         let indices = vec![1u32, 0];
-        let indptr = vec![0u32, 1, 2];
+        let indptr = vec![0u64, 1, 2];
         let graph = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (2, 2));
 
         assert_eq!(
@@ -380,7 +380,7 @@ mod tests {
     fn test_self_loops_and_nan_weights_are_dropped() {
         let data = vec![f64::NAN, 7.0, 1.0, 1.0];
         let indices = vec![0u32, 1, 0, 0];
-        let indptr = vec![0u32, 2, 3, 4];
+        let indptr = vec![0u64, 2, 3, 4];
         // Row 0: self loop at NaN plus 0-1 at 7.0. Row 1: 1-0 at 1.0. Row 2:
         // 2-0 at 1.0. The NaN self loop must not survive, and 0-1 resolves to
         // the smaller stored weight.
@@ -469,7 +469,7 @@ mod tests {
     fn test_rejects_non_square_input() {
         let data = vec![1.0f64];
         let indices = vec![1u32];
-        let indptr = vec![0u32, 1, 1];
+        let indptr = vec![0u64, 1, 1];
         let graph = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (2, 3));
 
         assert!(maximum_spanning_forest(&graph).is_err());

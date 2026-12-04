@@ -488,11 +488,10 @@ pub fn pseudobulk<'py>(
         let csr = py
             .detach(|| get_pseudo_bulked_counts_sparse(&reader, &groups, bulk_type, verbose))
             .map_err(BvErr::from)?;
-        let indptr: Vec<u64> = csr.indptr.iter().map(|&i| i as u64).collect();
         let parts = (
             csr.data.into_pyarray(py),
             csr.indices.into_pyarray(py),
-            indptr.into_pyarray(py),
+            csr.indptr.into_pyarray(py),
         );
         return Ok(parts.into_pyobject(py)?.into_any());
     }

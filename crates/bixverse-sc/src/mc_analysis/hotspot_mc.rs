@@ -182,7 +182,7 @@ mod tests {
         let mut data: Vec<u32> = Vec::new();
         let mut data_2: Vec<f32> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
 
         for gene in dense.iter() {
             for (cell, &value) in gene.iter().enumerate() {
@@ -193,7 +193,7 @@ mod tests {
                     indices.push(cell as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         CompressedSparseData2::new_csc(&data, &indices, &indptr, Some(&data_2), (N_CELLS, N_GENES))

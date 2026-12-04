@@ -25,7 +25,7 @@ use serde::de::DeserializeOwned;
 pub type CsrParts<'a, 'py> = (
     &'a PyReadonlyArray1<'py, f32>,
     &'a PyReadonlyArray1<'py, u32>,
-    &'a PyReadonlyArray1<'py, u32>,
+    &'a PyReadonlyArray1<'py, u64>,
     (usize, usize),
 );
 

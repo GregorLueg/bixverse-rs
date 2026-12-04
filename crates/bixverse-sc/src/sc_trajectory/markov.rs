@@ -156,7 +156,7 @@ pub fn build_waypoint_transitions(
     let (indices, distances) = waypoint_knn(wp_data, knn, verbose)?;
     let adaptive_std = adaptive_bandwidths(&distances, knn);
 
-    let mut indptr: Vec<u32> = vec![0];
+    let mut indptr: Vec<u64> = vec![0];
     let mut col_idx: Vec<u32> = Vec::new();
     let mut data: Vec<f32> = Vec::new();
 
@@ -203,7 +203,7 @@ pub fn build_waypoint_transitions(
                 *v /= row_sum;
             }
         }
-        indptr.push(col_idx.len() as u32);
+        indptr.push(col_idx.len() as u64);
     }
 
     Ok(CompressedSparseData2::new_csr(
@@ -834,7 +834,7 @@ mod tests {
     /// structural zeros dropped.
     fn chain_from_rows(rows: &[Vec<f32>]) -> CompressedSparseData2<f32> {
         let n = rows.len();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let mut indices = Vec::new();
         let mut data = Vec::new();
         for row in rows {
@@ -844,7 +844,7 @@ mod tests {
                     data.push(v);
                 }
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n))
     }
@@ -1286,7 +1286,7 @@ mod tests {
         // hypothetical.
         let data = vec![1.0f32, 0.0, 1.0, 0.5, 0.5];
         let indices = vec![0u32, 0, 1, 0, 2];
-        let indptr = vec![0u32, 1, 3, 5];
+        let indptr = vec![0u64, 1, 3, 5];
         let t = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (3, 3));
 
         let (b, stranded) = absorption_probabilities(&t, &[0]).unwrap();

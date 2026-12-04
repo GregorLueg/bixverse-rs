@@ -2233,9 +2233,7 @@ checksum = "e1d926b4d407d372f141f93bb444696142c29d32962ccbd3531117cf3aa0bfa9"
 
 [[package]]
 name = "edge-rs"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c42027aefa083ed0f4c0b25102eceda08dd29b56e271f497d0e40577e83355c"
+version = "0.5.0"
 dependencies = [
  "cubecl",
  "cubecl-utils-rs",

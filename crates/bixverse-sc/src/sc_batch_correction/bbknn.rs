@@ -947,7 +947,7 @@ mod tests {
     ///
     /// The CSR and the batch labels.
     fn one_batch_nearer() -> (CompressedSparseData2<f32>, Vec<usize>) {
-        let mut indptr = vec![0_u32, 6];
+        let mut indptr = vec![0u64, 6];
         indptr.extend([6; 6]);
         let csr = CompressedSparseData2::new_csr(
             &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0],

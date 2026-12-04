@@ -259,8 +259,8 @@ fn degree_product(
     incoming: &CompressedSparseData2<f32, f32>,
     node: usize,
 ) -> u64 {
-    let deg_out = (outgoing.indptr[node + 1] - outgoing.indptr[node]) as u64;
-    let deg_in = (incoming.indptr[node + 1] - incoming.indptr[node]) as u64;
+    let deg_out = outgoing.indptr[node + 1] - outgoing.indptr[node];
+    let deg_in = incoming.indptr[node + 1] - incoming.indptr[node];
     (deg_in + 1) * (deg_out + 1)
 }
 

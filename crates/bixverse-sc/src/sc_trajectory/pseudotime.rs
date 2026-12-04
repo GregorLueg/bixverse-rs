@@ -168,15 +168,15 @@ fn edges_to_csr(n: usize, edges: &[(u32, u32, f32)]) -> CompressedSparseData2<f3
         degree[b as usize] += 1;
     }
 
-    let mut indptr = vec![0u32; n + 1];
+    let mut indptr = vec![0u64; n + 1];
     for i in 0..n {
-        indptr[i + 1] = indptr[i] + degree[i];
+        indptr[i + 1] = indptr[i] + degree[i] as u64;
     }
 
     let nnz = indptr[n] as usize;
     let mut indices = vec![0u32; nnz];
     let mut data = vec![0.0f32; nnz];
-    let mut cursor: Vec<u32> = indptr[..n].to_vec();
+    let mut cursor: Vec<u64> = indptr[..n].to_vec();
 
     for &(a, b, w) in edges {
         let pb = cursor[b as usize] as usize;

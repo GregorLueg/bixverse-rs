@@ -343,7 +343,7 @@ fn prune_and_renormalise(mat: &mut CompressedSparseData2<f32>, threshold: f32) {
                 new_indices.push(mat.indices[idx]);
             }
         }
-        new_indptr.push(new_data.len() as u32);
+        new_indptr.push(new_data.len() as u64);
     }
 
     mat.data = new_data;
@@ -1703,7 +1703,9 @@ fn fw_argmins_b(
 ///
 /// ### Returns
 ///
-/// The segment table, row-major `[rows, n_segments + 1]`.
+/// The segment table, row-major `[rows, n_segments + 1]`. Positions are `u32`
+/// for the kernels, so `csr` must hold at most `u32::MAX` values; the GPU and
+/// MLX callers upload the same CSR through a check that enforces it.
 pub fn csr_column_segments(
     csr: &CompressedSparseData2<f32>,
     n_segments: usize,
@@ -1859,11 +1861,11 @@ fn k_squared_column_combination(
     let mut indptr = Vec::with_capacity(k + 1);
     let mut indices = Vec::with_capacity(nnz);
     let mut data = Vec::with_capacity(nnz);
-    indptr.push(0u32);
+    indptr.push(0u64);
     for (col_indices, col_data) in columns {
         indices.extend_from_slice(&col_indices);
         data.extend_from_slice(&col_data);
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
 
     CompressedSparseData2 {
@@ -1906,7 +1908,7 @@ fn prune_and_renormalise_tracked(
     let mut new_data = Vec::with_capacity(mat.data.len());
     let mut new_indices = Vec::with_capacity(mat.indices.len());
     let mut new_indptr = Vec::with_capacity(mat.indptr.len());
-    new_indptr.push(0u32);
+    new_indptr.push(0u64);
 
     for row in 0..mat.shape.0 {
         for idx in mat.indptr[row] as usize..mat.indptr[row + 1] as usize {
@@ -1919,7 +1921,7 @@ fn prune_and_renormalise_tracked(
                 dropped.push((col, row as u32, value));
             }
         }
-        new_indptr.push(new_data.len() as u32);
+        new_indptr.push(new_data.len() as u64);
     }
 
     mat.data = new_data;

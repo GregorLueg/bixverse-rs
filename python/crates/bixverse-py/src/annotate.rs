@@ -40,7 +40,7 @@ use pyo3::types::PyDict;
 type CsrParts<'py> = (
     PyReadonlyArray1<'py, f32>,
     PyReadonlyArray1<'py, u32>,
-    PyReadonlyArray1<'py, u32>,
+    PyReadonlyArray1<'py, u64>,
 );
 
 /////////////
