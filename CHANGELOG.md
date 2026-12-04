@@ -4,9 +4,9 @@
 
 scSLIDE sample trajectories and the PiPNN kNN index. ann-search-rs 0.14.0,
 manifolds-rs 0.11.0 and bonsai-rs 0.5.0. Results can differ at the same seed
-for NN-Descent cross-queries (BBKNN, Symphony, fastMNN), CAGRA on wgpu and MLX,
-and the Bonsai start tree above 4,096 cells. Everything else is unchanged,
-including the `"nndescent"` self-kNN.
+for NN-Descent cross-queries (BBKNN, Symphony, fastMNN) and the Bonsai start
+tree above 4,096 cells. Everything else is unchanged, including the
+`"nndescent"` self-kNN.
 
 ### Breaking
 
