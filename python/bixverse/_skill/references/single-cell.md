@@ -546,7 +546,8 @@ bv.graph.find_clusters(sc, res=1.0, name="leiden_clusters")
 - `knn_sym`: `"snn"` (default, Seurat/bluster sNN), `"umap"` (fuzzy
   simplicial set) or `"knn"`. Resolutions do not carry over between them.
 - `knn_method`: `"kmknn"` (default), `"hnsw"`, `"annoy"`, `"nndescent"`,
-  `"ivf"`, `"exhaustive"`.
+  `"pipnn"`, `"ivf"`, `"exhaustive"`. PiPNN's recall knob is
+  `pipnn_ef_search` (default 64), its graph degree `pipnn_r`.
 - `find_clusters()` writes 0-based `Int32` labels, 0 the largest community,
   to obs column `name` (default `"leiden_clustering"`, also for Louvain).
   Both algorithms run 2 iterations by default (`n_iterations`). Leiden visits
@@ -591,6 +592,9 @@ t-SNE, den-SNE and PHATE.
   `params` do not apply. A wider graph is cut to `n_neighbors` with a warning
   on stderr; a narrower one is used as it is.
 - PHATE wants a `6k + 5` wide graph (35 by default), so it searches afresh.
+- A fresh search runs the estimator's `ann`: `"kmknn"` by default, or e.g.
+  `"pipnn"` (`"pipnn_gpu"` on the `bvg.embed` estimators) for a low-memory
+  graph index; its knobs are `pipnn_r` and `pipnn_ef_search` in `nn_params`.
 - UMAP `optimiser="sgd_parallel"` is not reproducible. `n_epochs=None` is
   500, or 200 for the SGD optimisers above 10,000 cells.
 - A stale input embedding raises.

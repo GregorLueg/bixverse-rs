@@ -298,7 +298,25 @@ fn get_batch_balanced_knn(
                     mat,
                     &index,
                     bbknn_params.neighbours_within_batch + 1,
-                    bbknn_params.knn_params.ef_budget,
+                    bbknn_params.knn_params.epsilon,
+                    false,
+                    ann_verbosity,
+                )?
+            }
+            KnnSearch::Pipnn => {
+                let index = build_pipnn_index(
+                    sub_matrix.as_ref(),
+                    Some(pipnn_params(bbknn_params.knn_params.pipnn_r)),
+                    &bbknn_params.knn_params.ann_dist,
+                    seed,
+                    ann_verbosity,
+                )?;
+
+                query_pipnn_index(
+                    mat,
+                    &index,
+                    bbknn_params.neighbours_within_batch + 1,
+                    Some(bbknn_params.knn_params.pipnn_ef_search),
                     false,
                     ann_verbosity,
                 )?

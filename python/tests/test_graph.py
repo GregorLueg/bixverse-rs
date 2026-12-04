@@ -81,6 +81,30 @@ def test_nndescent_runs_the_descent_graph(sc):
     assert metrics.final_recall > 0.8
 
 
+def test_pipnn_tracks_the_exact_knn(sc):
+    p = KnnParams(knn_method="pipnn", k=10)
+    knn = graph.generate_knn(sc, neighbours_params=p)
+    exact = graph.generate_knn(sc, neighbours_params=KnnParams(k=10))
+    assert knn is not None
+    assert exact is not None
+    assert knn.indices.shape == exact.indices.shape
+    assert graph.calc_knn_metrics(exact, knn).final_recall > 0.9
+
+
+def test_pipnn_ef_search_reaches_rust(sc):
+    exact = graph.generate_knn(sc, neighbours_params=KnnParams(k=10))
+    narrow = KnnParams(knn_method="pipnn", k=10, pipnn_ef_search=10)
+    wide = KnnParams(knn_method="pipnn", k=10, pipnn_ef_search=200)
+    a = graph.generate_knn(sc, neighbours_params=narrow)
+    b = graph.generate_knn(sc, neighbours_params=wide)
+    assert exact is not None and a is not None and b is not None
+    assert not np.array_equal(a.indices, b.indices)
+    assert (
+        graph.calc_knn_metrics(exact, b).final_recall
+        >= graph.calc_knn_metrics(exact, a).final_recall
+    )
+
+
 def test_calc_knn_metrics_of_itself(sc):
     knn = graph.generate_knn(sc)
     assert knn is not None

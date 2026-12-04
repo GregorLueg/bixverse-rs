@@ -94,8 +94,9 @@ def generate_knn(
     """A GPU kNN over an embedding, without touching the experiment.
 
     Methods: `"nndescent"` (the default: the descent graph, handed back without a
-    search), `"exhaustive"` (exact), `"ivf"` and `"cagra"` (the graph, beam
-    searched). Euclidean distances are true L2.
+    search), `"exhaustive"` (exact), `"ivf"`, `"cagra"` (the graph, beam
+    searched) and `"pipnn"` (a low-memory graph built on the CPU, beam searched
+    on the device). Euclidean distances are true L2.
 
     Args:
         sc: The experiment.

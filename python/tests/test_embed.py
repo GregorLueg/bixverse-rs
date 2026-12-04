@@ -159,6 +159,14 @@ def test_umap_sgd_parallel_runs(sc):
     assert np.isfinite(got).all()
 
 
+def test_pipnn_search_runs(sc):
+    p = embed.umap_defaults().set_params(ann="pipnn", n_epochs=50)
+    embed.umap(sc, slot_name="umap_pipnn", use_knn=False, params=p)
+    got = sc.cache.embeddings["umap_pipnn"]
+    assert got.shape == (sc.n_cells, 2)
+    assert np.isfinite(got).all()
+
+
 def test_phate_searches_afresh_by_default(sc):
     embed.phate(sc)
     assert sc.cache.embeddings["phate"].shape == (sc.n_cells, 2)

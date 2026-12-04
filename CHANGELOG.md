@@ -2,7 +2,10 @@
 
 ## 0.14.0
 
-scSLIDE sample trajectories. Existing results are unchanged at the same seed.
+scSLIDE sample trajectories and the PiPNN kNN index. ann-search-rs 0.14.0,
+manifolds-rs 0.11.0 and bonsai-rs 0.5.0. The NN-Descent and CAGRA kNN (CPU,
+wgpu and MLX) and the Bonsai start tree above 4,096 cells can differ at the
+same seed; everything else is unchanged.
 
 ### Breaking
 
@@ -12,6 +15,9 @@ scSLIDE sample trajectories. Existing results are unchanged at the same seed.
   from earlier versions still decode. GPU and MLX paths narrow with the new
   `indptr_to_u32`, which errors (`IndptrExceedsU32`) past that limit. Requires
   edge-rs 0.5.0.
+- `KnnParams::ef_budget` is now `epsilon: Option<f32>`, the NN-Descent query's
+  search bound relaxation (R list key `epsilon`). `generate_knn_nndescent`
+  takes it in the same place.
 
 ### Features
 
@@ -23,6 +29,9 @@ scSLIDE sample trajectories. Existing results are unchanged at the same seed.
 - `sc_analysis::scslide` (feature `multi-modal`): `run_scslide`,
   `landmark_counts` and `sample_diffusion_map`, with optional cross-fitted PLS
   over donor folds.
+- `"pipnn"` kNN method on the CPU (`KnnParams::pipnn_r`, `pipnn_ef_search`,
+  `generate_knn_pipnn`) and on wgpu and MLX (`KnnParamsGpu::pipnn_r`, beam
+  fields shared with CAGRA), self-kNN and cross-query alike.
 
 ## 0.13.0
 

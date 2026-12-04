@@ -5,11 +5,12 @@
 use ann_search_rs::prelude::CagraMlxSearchParams;
 use ann_search_rs::{
     build_exhaustive_index_mlx, build_ivf_index_mlx, build_knn_graph_mlx,
-    build_nndescent_index_mlx, query_exhaustive_index_mlx, query_exhaustive_index_mlx_self,
-    query_ivf_index_mlx, query_ivf_index_mlx_self, query_nndescent_index_mlx,
-    query_nndescent_index_mlx_self,
+    build_nndescent_index_mlx, build_pipnn_index_mlx, query_exhaustive_index_mlx,
+    query_exhaustive_index_mlx_self, query_ivf_index_mlx, query_ivf_index_mlx_self,
+    query_nndescent_index_mlx, query_nndescent_index_mlx_self, query_pipnn_index_mlx,
+    query_pipnn_index_mlx_self,
 };
-use bixverse_sc::sc_processing::knn::{to_true_distances, top_up_short_rows};
+use bixverse_sc::sc_processing::knn::{pipnn_params, to_true_distances, top_up_short_rows};
 use bixverse_sc::sc_processing::knn_device::{
     KnnParamsGpu, KnnSearchGpu, cagra_beam, parse_knn_method_gpu,
 };
@@ -52,7 +53,8 @@ fn resolve_method(params: &KnnParamsGpu) -> KnnSearchGpu {
     })
 }
 
-/// The MLX CAGRA query parameters, beam scaled to `k` by [`cagra_beam`].
+/// The MLX CAGRA / PiPNN query parameters, beam scaled to `k` by
+/// [`cagra_beam`]. The fp16 walk is left to the `ann-search-rs` default.
 ///
 /// ### Params
 ///
@@ -64,7 +66,7 @@ fn resolve_method(params: &KnnParamsGpu) -> KnnSearchGpu {
 /// The [`CagraMlxSearchParams`] to hand to the query.
 fn cagra_query_params_mlx(params: &KnnParamsGpu, k_query: usize) -> CagraMlxSearchParams {
     let (beam_width, max_beam_iters, n_entry_points) = cagra_beam(params, k_query);
-    CagraMlxSearchParams::new(beam_width, max_beam_iters, n_entry_points, None)
+    CagraMlxSearchParams::new(beam_width, max_beam_iters, n_entry_points, None, None)
 }
 
 /// Drop each query point from its own row and truncate to `k`.
@@ -210,6 +212,23 @@ fn self_query_mlx(
                 level.normal_verbosity(),
             )?;
             (idx, dist)
+        }
+        KnnSearchGpu::PipnnGpu => {
+            let index = build_pipnn_index_mlx(
+                embd,
+                Some(pipnn_params(params.pipnn_r)),
+                &params.ann_dist,
+                seed,
+                ann_verbosity,
+            )?;
+            let (idx, dist) = query_pipnn_index_mlx_self(
+                &index,
+                k_query,
+                Some(cagra_query_params_mlx(params, k_query)),
+                return_dist,
+                ann_verbosity,
+            )?;
+            drop_self(idx, dist, k)
         }
     };
 
@@ -357,6 +376,23 @@ pub fn knn_query_mlx(
                 verbosity,
             )?;
             query_nndescent_index_mlx(
+                query,
+                &index,
+                k,
+                Some(cagra_query_params_mlx(params, k)),
+                return_dist,
+                verbosity,
+            )?
+        }
+        KnnSearchGpu::PipnnGpu => {
+            let index = build_pipnn_index_mlx(
+                reference,
+                Some(pipnn_params(params.pipnn_r)),
+                &params.ann_dist,
+                seed,
+                verbosity,
+            )?;
+            query_pipnn_index_mlx(
                 query,
                 &index,
                 k,

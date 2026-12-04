@@ -79,7 +79,8 @@ fn recall(got: &[Vec<usize>], want: &[Vec<usize>]) -> f32 {
 }
 
 /// Every method fills every row to `k`, never returns self, and recovers the
-/// exact neighbours. `"nndescent"` is graph-only, `"cagra"` beam searches.
+/// exact neighbours. `"nndescent"` is graph-only, `"cagra"` and `"pipnn"` beam
+/// search.
 #[test]
 fn test_knn_mlx_methods_match_cpu_exhaustive() {
     let (n, dim, k) = (2000usize, 24usize, 15usize);
@@ -91,6 +92,7 @@ fn test_knn_mlx_methods_match_cpu_exhaustive() {
         ("ivf", 0.90),
         ("cagra", 0.85),
         ("nndescent", 0.85),
+        ("pipnn", 0.85),
     ] {
         let params = KnnParamsGpu {
             knn_method: method.to_string(),
@@ -169,6 +171,44 @@ fn test_knn_query_mlx_nndescent_falls_back_to_cagra() {
     .unwrap();
 
     assert_eq!(idx.len(), 200);
+    let found = idx
+        .iter()
+        .enumerate()
+        .filter(|(i, row)| row.contains(&(i * 7)))
+        .count();
+    assert!(
+        found >= 190,
+        "only {} of 200 query points found themselves",
+        found
+    );
+}
+
+/// A PiPNN cross-query builds on the reference and beam searches it on the
+/// device: query points copied from the reference find themselves.
+#[test]
+fn test_knn_query_mlx_pipnn_finds_copies() {
+    let (n, k) = (1500usize, 10usize);
+    let reference = blobs(n, 16, 6, 11);
+    let query = Mat::from_fn(200, 16, |i, j| reference[(i * 7, j)]);
+    let params = KnnParamsGpu {
+        knn_method: "pipnn".to_string(),
+        k,
+        ..Default::default()
+    };
+
+    let (idx, _) = knn_query_mlx(
+        reference.as_ref(),
+        query.as_ref(),
+        k,
+        &params,
+        42,
+        false,
+        false,
+    )
+    .unwrap();
+
+    assert_eq!(idx.len(), 200);
+    assert!(idx.iter().all(|row| row.len() == k));
     let found = idx
         .iter()
         .enumerate()

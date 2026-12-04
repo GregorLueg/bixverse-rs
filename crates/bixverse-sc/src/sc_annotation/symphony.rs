@@ -1018,7 +1018,28 @@ pub fn generate_knn_cross_with_dist(
                 )
             })?;
             timed("Queried NNDescent index", verbose, || {
-                query_nndescent_index(query, &index, k, knn_params.ef_budget, true, verbosity)
+                query_nndescent_index(query, &index, k, knn_params.epsilon, true, verbosity)
+            })?
+        }
+        KnnSearch::Pipnn => {
+            let index = timed("Generated PiPNN index", verbose, || {
+                build_pipnn_index(
+                    reference,
+                    Some(pipnn_params(knn_params.pipnn_r)),
+                    &knn_params.ann_dist,
+                    seed,
+                    verbosity,
+                )
+            })?;
+            timed("Queried PiPNN index", verbose, || {
+                query_pipnn_index(
+                    query,
+                    &index,
+                    k,
+                    Some(knn_params.pipnn_ef_search),
+                    true,
+                    verbosity,
+                )
             })?
         }
         KnnSearch::Exhaustive => {

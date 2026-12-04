@@ -20,8 +20,8 @@ class KnnGpuDefaults:
     """Default parameters for the GPU nearest neighbour backends
 
     GPU sibling of `KnnDefaults`. The GPU indices take a different knob set: there
-    is no Annoy and no HNSW on the device, so what survives is exhaustive, IVF and
-    NN-descent.
+    is no Annoy and no HNSW on the device, so what survives is exhaustive, IVF,
+    NN-descent (and its CAGRA search) and PiPNN.
 
     Attributes:
         k: Number of neighbours. `0` hands the choice to Rust, which uses
@@ -39,16 +39,20 @@ class KnnGpuDefaults:
         rho: NN-descent and CAGRA. Sampling rate for the descent.
         refine_knn: NN-descent and CAGRA. 2-hop refinement sweeps after the descent.
             Buys graph quality at a linear cost. `None` gives 0.
-        beam_width: CAGRA only, which includes NN-descent on a cross-query. Beam
-            width when querying.
-        max_beam_iters: CAGRA only, which includes NN-descent on a cross-query. Beam
-            search iterations.
-        n_entry_points: CAGRA only, which includes NN-descent on a cross-query.
-            Entry points when querying.
+        pipnn_r: PiPNN only. Maximum out-degree of the graph, built on the CPU.
+            `None` gives 32.
+        beam_width: CAGRA and PiPNN, CAGRA including NN-descent on a cross-query.
+            Beam width when querying.
+        max_beam_iters: CAGRA and PiPNN, CAGRA including NN-descent on a
+            cross-query. Beam search iterations.
+        n_entry_points: CAGRA and PiPNN, CAGRA including NN-descent on a
+            cross-query. Entry points when querying.
     """
 
     k: int = 15
-    knn_method: Literal["exhaustive", "ivf", "nndescent", "cagra"] = "exhaustive"
+    knn_method: Literal["exhaustive", "ivf", "nndescent", "cagra", "pipnn"] = (
+        "exhaustive"
+    )
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_list: int | None = None
     n_probe: int | None = None
@@ -58,6 +62,7 @@ class KnnGpuDefaults:
     delta: float = 0.001
     rho: float | None = None
     refine_knn: int | None = None
+    pipnn_r: int | None = None
     beam_width: int | None = None
     max_beam_iters: int | None = None
     n_entry_points: int | None = None
@@ -70,6 +75,7 @@ class KnnGpuDefaults:
         check_range("k_build", self.k_build, 1, None, False, True)
         check_range("n_tree", self.n_tree, 1, None, False, True)
         check_range("refine_knn", self.refine_knn, 0, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
         check_range("beam_width", self.beam_width, 1, None, False, True)
         check_range("max_beam_iters", self.max_beam_iters, 1, None, False, True)
         check_range("n_entry_points", self.n_entry_points, 1, None, False, True)
@@ -171,19 +177,23 @@ class BbknnGpuParams:
         rho: NN-descent and CAGRA. Sampling rate for the descent.
         refine_knn: NN-descent and CAGRA. 2-hop refinement sweeps after the descent.
             Buys graph quality at a linear cost. `None` gives 0.
-        beam_width: CAGRA only, which includes NN-descent on a cross-query. Beam
-            width when querying.
-        max_beam_iters: CAGRA only, which includes NN-descent on a cross-query. Beam
-            search iterations.
-        n_entry_points: CAGRA only, which includes NN-descent on a cross-query.
-            Entry points when querying.
+        pipnn_r: PiPNN only. Maximum out-degree of the graph, built on the CPU.
+            `None` gives 32.
+        beam_width: CAGRA and PiPNN, CAGRA including NN-descent on a cross-query.
+            Beam width when querying.
+        max_beam_iters: CAGRA and PiPNN, CAGRA including NN-descent on a
+            cross-query. Beam search iterations.
+        n_entry_points: CAGRA and PiPNN, CAGRA including NN-descent on a
+            cross-query. Entry points when querying.
     """
 
     neighbours_within_batch: int = 3
     set_op_mix_ratio: float = 1.0
     local_connectivity: float = 1.0
     trim: int | None = None
-    knn_method: Literal["exhaustive", "ivf", "nndescent", "cagra"] = "exhaustive"
+    knn_method: Literal["exhaustive", "ivf", "nndescent", "cagra", "pipnn"] = (
+        "exhaustive"
+    )
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_list: int | None = None
     n_probe: int | None = None
@@ -193,6 +203,7 @@ class BbknnGpuParams:
     delta: float = 0.001
     rho: float | None = None
     refine_knn: int | None = None
+    pipnn_r: int | None = None
     beam_width: int | None = None
     max_beam_iters: int | None = None
     n_entry_points: int | None = None
@@ -214,6 +225,7 @@ class BbknnGpuParams:
         check_range("k_build", self.k_build, 1, None, False, True)
         check_range("n_tree", self.n_tree, 1, None, False, True)
         check_range("refine_knn", self.refine_knn, 0, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
         check_range("beam_width", self.beam_width, 1, None, False, True)
         check_range("max_beam_iters", self.max_beam_iters, 1, None, False, True)
         check_range("n_entry_points", self.n_entry_points, 1, None, False, True)
@@ -370,18 +382,22 @@ class FastmnnGpuParams:
         rho: NN-descent and CAGRA. Sampling rate for the descent.
         refine_knn: NN-descent and CAGRA. 2-hop refinement sweeps after the descent.
             Buys graph quality at a linear cost. `None` gives 0.
-        beam_width: CAGRA only, which includes NN-descent on a cross-query. Beam
-            width when querying.
-        max_beam_iters: CAGRA only, which includes NN-descent on a cross-query. Beam
-            search iterations.
-        n_entry_points: CAGRA only, which includes NN-descent on a cross-query.
-            Entry points when querying.
+        pipnn_r: PiPNN only. Maximum out-degree of the graph, built on the CPU.
+            `None` gives 32.
+        beam_width: CAGRA and PiPNN, CAGRA including NN-descent on a cross-query.
+            Beam width when querying.
+        max_beam_iters: CAGRA and PiPNN, CAGRA including NN-descent on a
+            cross-query. Beam search iterations.
+        n_entry_points: CAGRA and PiPNN, CAGRA including NN-descent on a
+            cross-query. Entry points when querying.
     """
 
     ndist: float = 3.0
     cos_norm: bool = True
     k: int = 20
-    knn_method: Literal["exhaustive", "ivf", "nndescent", "cagra"] = "exhaustive"
+    knn_method: Literal["exhaustive", "ivf", "nndescent", "cagra", "pipnn"] = (
+        "exhaustive"
+    )
     ann_dist: Literal["euclidean", "cosine"] = "cosine"
     n_list: int | None = None
     n_probe: int | None = None
@@ -391,6 +407,7 @@ class FastmnnGpuParams:
     delta: float = 0.001
     rho: float | None = None
     refine_knn: int | None = None
+    pipnn_r: int | None = None
     beam_width: int | None = None
     max_beam_iters: int | None = None
     n_entry_points: int | None = None
@@ -404,6 +421,7 @@ class FastmnnGpuParams:
         check_range("k_build", self.k_build, 1, None, False, True)
         check_range("n_tree", self.n_tree, 1, None, False, True)
         check_range("refine_knn", self.refine_knn, 0, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
         check_range("beam_width", self.beam_width, 1, None, False, True)
         check_range("max_beam_iters", self.max_beam_iters, 1, None, False, True)
         check_range("n_entry_points", self.n_entry_points, 1, None, False, True)

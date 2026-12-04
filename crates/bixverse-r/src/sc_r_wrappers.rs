@@ -349,7 +349,7 @@ impl FromRList for KnnParams {
             .and_then(|v| v.as_real())
             .unwrap_or(0.001) as f32;
 
-        let ef_budget = r_list_count(&params_list, "ef_budget")?;
+        let epsilon = r_list_real(&params_list, "epsilon")?.map(|v| v as f32);
 
         // hnsw
         let m = r_list_count(&params_list, "m")?.unwrap_or(16);
@@ -363,13 +363,19 @@ impl FromRList for KnnParams {
 
         let n_probe = r_list_count(&params_list, "n_probe")?;
 
+        // pipnn
+        let pipnn_r = r_list_count(&params_list, "pipnn_r")?;
+
+        let pipnn_ef_search = r_list_count(&params_list, "pipnn_ef_search")?
+            .unwrap_or(Self::default().pipnn_ef_search);
+
         Ok(Self {
             knn_method,
             ann_dist,
             k,
             n_tree,
             search_budget,
-            ef_budget,
+            epsilon,
             diversify_prob,
             delta,
             m,
@@ -377,6 +383,8 @@ impl FromRList for KnnParams {
             ef_search,
             n_list,
             n_probe,
+            pipnn_r,
+            pipnn_ef_search,
         })
     }
 }

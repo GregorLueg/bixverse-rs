@@ -1,7 +1,7 @@
 //! Contains the single cell-related kNN functions. Wrappers to generate
 //! the kNN graphs (with and without distances).
 
-use ann_search_rs::prelude::{KNN_GRAPH_EMPTY, KnnGraph, NNDescentKnnParams};
+use ann_search_rs::prelude::{KNN_GRAPH_EMPTY, KnnGraph, NNDescentKnnParams, PipnnParams};
 use ann_search_rs::utils::KnnValidation;
 use ann_search_rs::utils::dist::{Dist, SimdDistance, parse_ann_dist};
 use ann_search_rs::*;
@@ -50,6 +50,9 @@ pub enum KnnSearch {
     Ivf,
     /// Exhaustive
     Exhaustive,
+    /// PiPNN. A pruned graph built without beam searches during the build,
+    /// then beam searched for the kNN. Lower peak memory than NN-Descent.
+    Pipnn,
 }
 
 /// Helper function to get the KNN method
@@ -70,6 +73,7 @@ pub fn parse_knn_method(s: &str) -> Option<KnnSearch> {
         "nndescent" => Some(KnnSearch::NNDescent),
         "exhaustive" => Some(KnnSearch::Exhaustive),
         "ivf" => Some(KnnSearch::Ivf),
+        "pipnn" => Some(KnnSearch::Pipnn),
         _ => None,
     }
 }
@@ -89,7 +93,7 @@ pub fn de_knn_method<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error
         Some(_) => Ok(s),
         None => Err(D::Error::custom(format!(
             "knn_method must be one of 'kmknn', 'annoy', 'hnsw', 'nndescent', \
-             'exhaustive' or 'ivf' ('cagra' is GPU / MLX only), got '{s}'"
+             'pipnn', 'exhaustive' or 'ivf' ('cagra' is GPU / MLX only), got '{s}'"
         ))),
     }
 }
@@ -127,8 +131,8 @@ pub fn de_ann_dist<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct KnnParams {
-    ///  Which of the kNN methods to use. One of `"annoy"`, `"hnsw"`, `"ivf"`,
-    /// `"kmknn"`, `"exhaustive"` or `"nndescent"` are supported for now.
+    /// Which of the kNN methods to use. One of `"annoy"`, `"hnsw"`, `"ivf"`,
+    /// `"kmknn"`, `"exhaustive"`, `"nndescent"` or `"pipnn"`.
     #[serde(deserialize_with = "de_knn_method")]
     pub knn_method: String,
     /// Distance metric to use. One of `"euclidean"` or `"cosine"`.
@@ -148,8 +152,12 @@ pub struct KnnParams {
     /// percentage of neighbours have been udpated, the algorithm counts as
     /// converged.
     pub delta: f32,
-    /// NNDescent: optional beam search budget for querying.
-    pub ef_budget: Option<usize>,
+    /// NNDescent: search bound relaxation for queries against an index. The
+    /// walk stops once no candidate lies within the current kth distance
+    /// relaxed by `epsilon`; higher values buy recall for time. `None` uses
+    /// the `ann-search-rs` default. A self-kNN has no query phase, so this
+    /// only acts on cross-queries (BBKNN, Symphony, fastMNN).
+    pub epsilon: Option<f32>,
 
     /// HNSW: connections per given layer to use
     pub m: usize,
@@ -163,6 +171,11 @@ pub struct KnnParams {
     /// IVF: number of lists/clusters to probe. If not provided will default to
     /// `sqrt(n_list)`
     pub n_probe: Option<usize>,
+    /// PiPNN: maximum out-degree of the graph. `None` uses the `ann-search-rs`
+    /// default.
+    pub pipnn_r: Option<usize>,
+    /// PiPNN: beam width of the search, the recall knob.
+    pub pipnn_ef_search: usize,
 }
 
 impl KnnParams {
@@ -183,7 +196,7 @@ impl KnnParams {
             // nndescent
             diversify_prob: 0.0,
             delta: 0.001,
-            ef_budget: None,
+            epsilon: None,
             // hnsw
             m: 16,
             ef_construction: 200,
@@ -191,7 +204,28 @@ impl KnnParams {
             // ivf
             n_list: None,
             n_probe: None,
+            // pipnn
+            pipnn_r: None,
+            pipnn_ef_search: 64,
         }
+    }
+}
+
+/// The PiPNN build parameters for a requested out-degree
+///
+/// ### Params
+///
+/// * `r` - Maximum out-degree of the graph. `None` keeps the `ann-search-rs`
+///   default.
+///
+/// ### Returns
+///
+/// The `ann-search-rs` defaults with `r` swapped in where given.
+pub fn pipnn_params(r: Option<usize>) -> PipnnParams {
+    let defaults = PipnnParams::default();
+    PipnnParams {
+        r: r.unwrap_or(defaults.r),
+        ..defaults
     }
 }
 
@@ -655,7 +689,7 @@ pub fn generate_knn_ivf(
 /// * `no_neighbours` - Number of neighbours for the KNN graph.
 /// * `diversify_prob` - How many of the edges in the index shall be diversified
 ///   after index generation.
-/// * `ef_budget` - Optional query search budget.
+/// * `epsilon` - Optional search bound relaxation of the self-query.
 /// * `delta` - Early stop criterium for the algorithm.
 /// * `seed` - Seed for the NN Descent algorithm
 /// * `validate_index` - Shall the index be validated with an exhaustive search.
@@ -671,19 +705,12 @@ pub fn generate_knn_nndescent(
     dist_metric: &str,
     no_neighbours: usize,
     diversify_prob: f32,
-    ef_budget: Option<usize>,
+    epsilon: Option<f32>,
     delta: f32,
     seed: usize,
     validate_index: bool,
     verbose: bool,
 ) -> Result<Vec<Vec<usize>>, ScErrors> {
-    if ef_budget.is_none() && no_neighbours > 150 {
-        println!(
-            "[WARNING!] Your 'ef_budget' is set to auto ((k * 2).clamp(50, 200)) for k {}. 'ef_search' should be 2 to 4x 'k'",
-            no_neighbours
-        )
-    }
-
     let (res, index) = build_and_query_knn(
         no_neighbours,
         verbose,
@@ -705,7 +732,7 @@ pub fn generate_knn_nndescent(
             query_nndescent_self(
                 idx,
                 no_neighbours + 1,
-                ef_budget,
+                epsilon,
                 false,
                 verbosity_from_flag(verbose),
             )
@@ -758,6 +785,79 @@ pub fn generate_knn_exhaustive(
         |idx| query_exhaustive_self(idx, no_neighbours + 1, false, verbosity_from_flag(verbose)),
         "exhaustive linear search",
     )?;
+
+    Ok(res)
+}
+
+/// Get the kNN graph based on PiPNN
+///
+/// Builds a PiPNN graph (randomised ball carving into overlapping leaves, one
+/// GEMM per leaf, HashPrune and a final RobustPrune) and beam searches it for
+/// every cell.
+///
+/// ### Params
+///
+/// * `mat` - Matrix in which rows represent the samples and columns the
+///   respective embeddings for that sample
+/// * `dist_metric` - The distance metric to use. One of `"euclidean"` or
+///   `"cosine"`.
+/// * `no_neighbours` - Number of neighbours for the KNN graph.
+/// * `r` - Maximum out-degree of the graph. `None` uses the `ann-search-rs`
+///   default.
+/// * `ef_search` - Beam width of the self-query.
+/// * `seed` - Seed for the PiPNN build
+/// * `validate_index` - Shall the index be validated with an exhaustive search.
+/// * `verbose` - Controls verbosity of the algorithm
+///
+/// ### Returns
+///
+/// The k-nearest neighbours based on PiPNN. Function does not return self.
+///
+/// ### References
+///
+/// Rubel et al., arXiv:2602.21247, 2026 (PiPNN)
+#[allow(clippy::too_many_arguments)]
+pub fn generate_knn_pipnn(
+    mat: MatRef<f32>,
+    dist_metric: &str,
+    no_neighbours: usize,
+    r: Option<usize>,
+    ef_search: usize,
+    seed: usize,
+    validate_index: bool,
+    verbose: bool,
+) -> Result<Vec<Vec<usize>>, ScErrors> {
+    let (res, index) = build_and_query_knn(
+        no_neighbours,
+        verbose,
+        || {
+            build_pipnn_index(
+                mat,
+                Some(pipnn_params(r)),
+                dist_metric,
+                seed,
+                verbosity_from_flag(verbose),
+            )
+        },
+        |idx| {
+            query_pipnn_self(
+                idx,
+                no_neighbours + 1,
+                Some(ef_search),
+                false,
+                verbosity_from_flag(verbose),
+            )
+        },
+        "PiPNN",
+    )?;
+
+    if validate_index && verbose {
+        let recall = index.validate_index(no_neighbours, seed, None)?;
+        println!(
+            "Recall of approximate nearest neighbours search in random subset: {:.2}",
+            recall
+        );
+    }
 
     Ok(res)
 }
@@ -1009,6 +1109,34 @@ pub fn generate_knn_with_dist(
                 build_knn_graph_nndescent(embd, &knn_params.ann_dist, Some(params), seed, verbosity)
             })?;
             knn_graph_to_rows(graph)
+        }
+        KnnSearch::Pipnn => {
+            let index = timed("Generated PiPNN index", verbose, || {
+                build_pipnn_index(
+                    embd,
+                    Some(pipnn_params(knn_params.pipnn_r)),
+                    &knn_params.ann_dist,
+                    seed,
+                    verbosity,
+                )
+            })?;
+            let (indices, distances) = timed("Queried PiPNN index", verbose, || {
+                query_pipnn_self(
+                    &index,
+                    k_plus_one,
+                    Some(knn_params.pipnn_ef_search),
+                    return_dist,
+                    verbosity,
+                )
+            })?;
+            if validate_index && verbose {
+                let recall = index.validate_index(k_plus_one, seed, None)?;
+                println!(
+                    "Recall of approximate nearest neighbours search in random subset: {:.2}",
+                    recall
+                );
+            }
+            (indices, distances)
         }
         KnnSearch::Exhaustive => {
             let index = timed("Generated Exhaustive index", verbose, || {
@@ -1664,5 +1792,112 @@ mod tests {
             to_true_distances(&mut d, metric);
             assert_eq!(d, squared(), "{}", metric);
         }
+    }
+
+    /// Fraction of `got` neighbours that are in the matching `truth` row.
+    fn recall(got: &[Vec<usize>], truth: &[Vec<usize>]) -> f32 {
+        let hits: usize = got
+            .iter()
+            .zip(truth)
+            .map(|(g, t)| {
+                let t: FxHashSet<usize> = t.iter().copied().collect();
+                g.iter().filter(|x| t.contains(x)).count()
+            })
+            .sum();
+        let total: usize = truth.iter().map(|t| t.len()).sum();
+        hits as f32 / total as f32
+    }
+
+    /// `"pipnn"` agrees with the exact search on both metrics: no self, every
+    /// row `k` long, and the distances are true distances on the same scale as
+    /// the exhaustive ones (checked on the neighbours both agree on).
+    #[test]
+    fn test_pipnn_agrees_with_exhaustive() {
+        let (n, k) = (1_000usize, 10usize);
+        let data = clustered_data(n, 16, 8);
+
+        for metric in ["euclidean", "cosine"] {
+            let pipnn = KnnParams {
+                knn_method: "pipnn".to_string(),
+                ann_dist: metric.to_string(),
+                k,
+                ..Default::default()
+            };
+            let exact = KnnParams {
+                knn_method: "exhaustive".to_string(),
+                ..pipnn.clone()
+            };
+
+            let (truth, truth_d) =
+                generate_knn_with_dist(data.as_ref(), &exact, true, false, 42, false)
+                    .expect("the exhaustive path must succeed");
+            let (got, got_d) =
+                generate_knn_with_dist(data.as_ref(), &pipnn, true, false, 42, false)
+                    .expect("the PiPNN path must succeed");
+            let (truth_d, got_d) = (truth_d.unwrap(), got_d.unwrap());
+
+            for (i, row) in got.iter().enumerate() {
+                assert_eq!(row.len(), k, "{metric}: row {i} holds {}", row.len());
+                assert!(!row.contains(&i), "{metric}: row {i} contains itself");
+                for (j, &nb) in row.iter().enumerate() {
+                    if let Some(p) = truth[i].iter().position(|&t| t == nb) {
+                        assert_relative_eq!(got_d[i][j], truth_d[i][p], epsilon = 1e-4);
+                    }
+                }
+            }
+
+            let r = recall(&got, &truth);
+            assert!(
+                r > 0.95,
+                "{metric}: PiPNN recall was {r:.4} against exhaustive"
+            );
+        }
+    }
+
+    /// The PiPNN build is deterministic for a seed, so the graph is too.
+    #[test]
+    fn test_pipnn_same_seed_same_graph() {
+        let data = clustered_data(600, 12, 6);
+        let params = KnnParams {
+            knn_method: "pipnn".to_string(),
+            k: 8,
+            ..Default::default()
+        };
+
+        let (a, _) =
+            generate_knn_with_dist(data.as_ref(), &params, false, false, 7, false).unwrap();
+        let (b, _) =
+            generate_knn_with_dist(data.as_ref(), &params, false, false, 7, false).unwrap();
+        assert_eq!(a, b);
+    }
+
+    /// The standalone generator (the doublet path) and the dispatch through
+    /// [`generate_knn_with_dist`] return the same graph for the same settings.
+    #[test]
+    fn test_pipnn_paths_agree() {
+        let k = 8;
+        let data = clustered_data(600, 12, 6);
+        let params = KnnParams {
+            knn_method: "pipnn".to_string(),
+            k,
+            pipnn_r: Some(24),
+            pipnn_ef_search: 48,
+            ..Default::default()
+        };
+
+        let (via_params, _) =
+            generate_knn_with_dist(data.as_ref(), &params, false, false, 3, false).unwrap();
+        let direct =
+            generate_knn_pipnn(data.as_ref(), "euclidean", k, Some(24), 48, 3, false, false)
+                .unwrap();
+        assert_eq!(via_params, direct);
+    }
+
+    /// [`pipnn_params`] swaps in `r` and keeps every other upstream default.
+    #[test]
+    fn test_pipnn_params_swaps_in_r() {
+        assert_eq!(pipnn_params(None).r, PipnnParams::default().r);
+        assert_eq!(pipnn_params(Some(12)).r, 12);
+        assert_eq!(pipnn_params(Some(12)).alpha, PipnnParams::default().alpha);
     }
 }

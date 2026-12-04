@@ -12,12 +12,20 @@ Builds against the `bixverse-rs` workspace at 0.14.0.
 - CSR row pointers (`indptr`) cross the Rust boundary as `int64`, the scipy
   and AnnData dtype, instead of `uint32`, so matrices past `2^32` stored values
   work. `CsrMatrix` still accepts `uint32` and `uint64`.
+- `ef_budget` on every kNN parameter class is now `epsilon`, the NN-Descent
+  query's search bound relaxation.
+- The `embed` extra and `bixverse-gpu` need `manifolds-rs` 0.8.0.
 
 **Features**
 
 - `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map`: scSLIDE landmark
   by sample densities and sample-level diffusion coordinates.
 - `bv.io.download_ahern_covid` and the sample trajectories vignette.
+- `knn_method="pipnn"` (CPU and `bixverse_gpu`, wgpu and MLX), with
+  `pipnn_r` and `pipnn_ef_search` (CPU) and `pipnn_r` plus the beam fields
+  (GPU). `bv.embed` and `bvg.embed` take `ann="pipnn"` / `"pipnn_gpu"`.
+- The NN-Descent and CAGRA kNN can differ at the same seed (ann-search-rs
+  0.14.0).
 
 ## 0.4.2
 

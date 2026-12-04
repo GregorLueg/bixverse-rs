@@ -104,13 +104,18 @@ class KnnDefaults:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -118,20 +123,22 @@ class KnnDefaults:
     """
 
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("k", self.k, 0, None, False, True)
@@ -139,12 +146,14 @@ class KnnDefaults:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -379,13 +388,18 @@ class BoostParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -421,20 +435,22 @@ class BoostParams:
     no_pcs: int = 30
     svd_solver: Literal["randomised", "auto", "covariance", "exact"] = "randomised"
     k: int = 0
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
     km_type: Literal["emeans", "standard", "minibatch"] = "emeans"
     e_means_epochs: float | None = None
     n_centroids: int | None = None
@@ -459,12 +475,14 @@ class BoostParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -792,13 +810,18 @@ class MeldParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -813,20 +836,22 @@ class MeldParams:
     lap_type: Literal["combinatorial", "normalised"] = "combinatorial"
     normalise_indicators: bool = True
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("beta", self.beta, 0, None, True, True)
@@ -838,12 +863,14 @@ class MeldParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -1086,13 +1113,18 @@ class BbknnParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -1104,20 +1136,22 @@ class BbknnParams:
     local_connectivity: float = 1.0
     trim: int | None = None
     k: int | None = None
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range(
@@ -1137,12 +1171,14 @@ class BbknnParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -1265,13 +1301,18 @@ class BtMetacellsParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -1282,20 +1323,22 @@ class BtMetacellsParams:
     target_no_metacells: int = 1000
     max_iter: int = 5000
     k: int = 25
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "cosine"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("max_shared", self.max_shared, 1, None, False, True)
@@ -1308,12 +1351,14 @@ class BtMetacellsParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -1660,13 +1705,18 @@ class FastmnnParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -1691,20 +1741,22 @@ class FastmnnParams:
     no_pcs: int = 30
     sparse_svd: bool = True
     k: int = 20
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "cosine"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
     mean_center: bool = True
     normalise_variance: bool = True
     clr: bool = False
@@ -1719,12 +1771,14 @@ class FastmnnParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -1975,13 +2029,18 @@ class HotspotParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -1993,20 +2052,22 @@ class HotspotParams:
     weighted_graph: bool = False
     neighborhood_factor: float = 3.0
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range(
@@ -2017,12 +2078,14 @@ class HotspotParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -2092,8 +2155,11 @@ class KnnParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers.
         ef_construction: HNSW param: size of the dynamic candidate list during
             construction.
@@ -2103,23 +2169,27 @@ class KnnParams:
             `sqrt(n)` internally.
         n_probe: IVF param: number of clusters to query. If `None`, defaults to
             `sqrt(n_list)` internally.
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
     """
 
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("k", self.k, 1, None, False, True)
@@ -2127,12 +2197,14 @@ class KnnParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, None, True, True)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -2447,13 +2519,18 @@ class NeighboursParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -2468,20 +2545,22 @@ class NeighboursParams:
     mix_ratio: float = 1.0
     binary: bool = False
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("pruning", self.pruning, 0, 1, False, False)
@@ -2492,12 +2571,14 @@ class NeighboursParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -2548,13 +2629,18 @@ class PalantirParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -2573,20 +2659,22 @@ class PalantirParams:
     lanczos_max_restarts: int = 64
     lanczos_tol: float = 1e-08
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("n_dcs", self.n_dcs, 3, None, False, True)
@@ -2607,12 +2695,14 @@ class PalantirParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -2730,13 +2820,18 @@ class SeacellsParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -2754,20 +2849,22 @@ class SeacellsParams:
     pruning_threshold: float = 1e-07
     n_landmarks: int | None = None
     k: int = 25
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("n_sea_cells", self.n_sea_cells, 1, None, False, True)
@@ -2780,12 +2877,14 @@ class SeacellsParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -2823,13 +2922,18 @@ class SeuratCcaParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -2859,20 +2963,22 @@ class SeuratCcaParams:
     l2_norm: bool = True
     sd: float = 1.0
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "cosine"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
     mean_center: bool = True
     normalise_variance: bool = True
     clr: bool = False
@@ -2893,12 +2999,14 @@ class SeuratCcaParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -2930,13 +3038,18 @@ class SeuratRpcaParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -2963,20 +3076,22 @@ class SeuratRpcaParams:
     l2_norm: bool = True
     sd: float = 1.0
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "cosine"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
     mean_center: bool = True
     normalise_variance: bool = True
     clr: bool = False
@@ -2994,12 +3109,14 @@ class SeuratRpcaParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -3034,13 +3151,18 @@ class SupercellParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -3053,20 +3175,22 @@ class SupercellParams:
     k_ith: int | None = None
     max_support: int | None = None
     k: int = 5
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "cosine"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("walk_length", self.walk_length, 1, None, False, True)
@@ -3076,12 +3200,14 @@ class SupercellParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -3289,13 +3415,18 @@ class VisionParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -3305,20 +3436,22 @@ class VisionParams:
     n_perm: int = 500
     n_cluster: int = 5
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("n_perm", self.n_perm, 1, None, False, True)
@@ -3328,12 +3461,14 @@ class VisionParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -3368,13 +3503,18 @@ class WnnParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -3391,20 +3531,22 @@ class WnnParams:
     cross_const: float = 0.0001
     sigma_floor: float = 1e-08
     k: int = 15
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("k_nn", self.k_nn, 1, None, False, True)
@@ -3420,12 +3562,14 @@ class WnnParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -3492,13 +3636,18 @@ class ScdblfinderParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -3540,20 +3689,22 @@ class ScdblfinderParams:
     no_pcs: int = 30
     svd_solver: Literal["randomised", "auto", "covariance", "exact"] = "randomised"
     k: int = 0
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
     km_type: Literal["emeans", "standard", "minibatch"] = "emeans"
     e_means_epochs: float | None = None
     n_centroids: int | None = None
@@ -3587,12 +3738,14 @@ class ScdblfinderParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 
@@ -3682,13 +3835,18 @@ class ScrubletParams:
         diversify_prob: NNDescent param: diversification probability. Only used
             where a query runs against an NN-Descent index, not for the graph of a
             self kNN.
-        ef_budget: NNDescent param: optional query budget. Only used where a query
-            runs against an NN-Descent index, not for the graph of a self kNN.
+        epsilon: NNDescent param: search bound relaxation. The query walk stops once
+            no candidate lies within the current kth distance relaxed by `epsilon`;
+            higher buys recall for time. `None` uses the library default. Only
+            used where a query runs against an NN-Descent index, not for the graph
+            of a self kNN.
         m: HNSW param: number of connections between layers for HNSW.
         ef_construction: HNSW param: size of dynamic candidate list during
             construction.
         ef_search: HNSW param: size of candidate list (higher = better recall,
             slower).
+        pipnn_r: PiPNN param: maximum out-degree of the graph. `None` gives 32.
+        pipnn_ef_search: PiPNN param: beam width of the search, the recall knob.
         n_list: IVF param: number of clusters/centroids to generate. `None`
             generates `sqrt(n)` lists.
         n_probe: IVF param: number of clusters/centroids to query. `None` queries
@@ -3713,20 +3871,22 @@ class ScrubletParams:
     no_pcs: int = 30
     svd_solver: Literal["randomised", "auto", "covariance", "exact"] = "randomised"
     k: int = 0
-    knn_method: Literal["kmknn", "hnsw", "annoy", "nndescent", "ivf", "exhaustive"] = (
-        "kmknn"
-    )
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
     ann_dist: Literal["euclidean", "cosine"] = "euclidean"
     n_trees: int = 50
     search_budget: int | None = None
     delta: float = 0.001
     diversify_prob: float = 0.0
-    ef_budget: int | None = None
+    epsilon: float | None = None
     m: int = 16
     ef_construction: int = 200
     ef_search: int = 100
     n_list: int | None = None
     n_probe: int | None = None
+    pipnn_r: int | None = None
+    pipnn_ef_search: int = 64
 
     def __post_init__(self) -> None:
         check_range("sim_doublet_ratio", self.sim_doublet_ratio, 0, None, True, True)
@@ -3747,12 +3907,14 @@ class ScrubletParams:
         check_range("search_budget", self.search_budget, 1, None, False, True)
         check_range("delta", self.delta, 0, 1, False, False)
         check_range("diversify_prob", self.diversify_prob, 0, 1, False, False)
-        check_range("ef_budget", self.ef_budget, 1, None, False, True)
+        check_range("epsilon", self.epsilon, 0, None, False, True)
         check_range("m", self.m, 1, None, False, True)
         check_range("ef_construction", self.ef_construction, 1, None, False, True)
         check_range("ef_search", self.ef_search, 1, None, False, True)
         check_range("n_list", self.n_list, 1, None, False, True)
         check_range("n_probe", self.n_probe, 1, None, False, True)
+        check_range("pipnn_r", self.pipnn_r, 1, None, False, True)
+        check_range("pipnn_ef_search", self.pipnn_ef_search, 1, None, False, True)
         _extras.run(self)
 
 

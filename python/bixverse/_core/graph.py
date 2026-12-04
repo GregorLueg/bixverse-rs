@@ -239,7 +239,8 @@ def generate_knn(
 
     Exact methods: `"kmknn"` (the default) and `"exhaustive"`. Approximate:
     `"hnsw"`, `"nndescent"` (the descent graph, handed back without a query
-    pass), `"ivf"` and `"annoy"`.
+    pass), `"pipnn"` (a low-memory pruned graph, beam searched), `"ivf"` and
+    `"annoy"`.
 
     Args:
         sc: The experiment.

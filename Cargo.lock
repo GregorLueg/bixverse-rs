@@ -125,9 +125,9 @@ checksum = "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299"
 
 [[package]]
 name = "ann-search-rs"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85ec1c610b26928efaf241531f3a05b35be67c1462c2d1740a3a89ef6e99e2d2"
+checksum = "d0f08391a3cde49e248d63ec2eb12c6fa3304ae5246f552b5ef0e13f07b67ca9"
 dependencies = [
  "cubecl",
  "cubecl-utils-rs",
@@ -855,9 +855,9 @@ dependencies = [
 
 [[package]]
 name = "bonsai-rs"
-version = "0.3.3"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46fdd7ae449ef53e3df7cc81a5800aebfd8facc9a784198e68fd61caf6cec39e"
+checksum = "97bb01f9023518d6b5f9db859418a58c7b9042e9b7ae32b87f23f6f09cafc02e"
 dependencies = [
  "ann-search-rs",
  "cubecl",
@@ -3860,9 +3860,9 @@ dependencies = [
 
 [[package]]
 name = "manifolds-rs"
-version = "0.10.2"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd1485735864e2c614986345fe472c8e59fd5363df28dfcf25915845decdca19"
+checksum = "313e3210a43240750aa1e1e269f427cfd194b13ad44d44b511154d4e5da180e3"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",

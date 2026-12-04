@@ -28,7 +28,7 @@ method, and a missing one raises an `ImportError` that names the extra:
 
 | Extra | Pulls in | Needed for |
 |---|---|---|
-| `embed` | `manifolds-rs>=0.6.0` | `import bixverse.embed`: UMAP, densMAP, t-SNE, den-SNE, PHATE, ForceAtlas2. The import itself raises without it |
+| `embed` | `manifolds-rs>=0.8.0` | `import bixverse.embed`: UMAP, densMAP, t-SNE, den-SNE, PHATE, ForceAtlas2. The import itself raises without it |
 | `plots` | `matplotlib>=3.8` | the `bv.pl` plots. Imported on first use of a plot; the `bv.pl.extract_*` frames need nothing |
 | `sparse` | `scipy>=1.9` | `.scipy_csr()` on `Counts`, `CsrMatrix` and loader `Batch`es. Nothing else |
 | `gpu` | `bixverse-gpu` | `import bixverse_gpu`, the GPU twins |

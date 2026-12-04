@@ -436,7 +436,7 @@ requires-dist = [
     { name = "bixverse-gpu", marker = "extra == 'gpu'", editable = "gpu" },
     { name = "duckdb", specifier = ">=2.0" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.5" },
-    { name = "manifolds-rs", marker = "extra == 'embed'", specifier = ">=0.7.0" },
+    { name = "manifolds-rs", marker = "extra == 'embed'", specifier = ">=0.8.0" },
     { name = "matplotlib", marker = "extra == 'plots'", specifier = ">=3.8" },
     { name = "mlx", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'mlx'", specifier = ">=0.25" },
     { name = "numpy", specifier = ">=1.23" },
@@ -450,7 +450,7 @@ provides-extras = ["embed", "gpu", "jax", "mlx", "plots", "sparse", "torch"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "manifolds-rs", specifier = ">=0.7.0" },
+    { name = "manifolds-rs", specifier = ">=0.8.0" },
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "maturin", specifier = ">=1.15,<2.0" },
     { name = "pytest", specifier = ">=8" },
@@ -492,7 +492,7 @@ dependencies = [
 requires-dist = [
     { name = "beartype", specifier = ">=0.19" },
     { name = "bixverse", editable = "." },
-    { name = "manifolds-rs", specifier = ">=0.7.0" },
+    { name = "manifolds-rs", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.23" },
     { name = "polars", specifier = ">=2.0.0" },
 ]
@@ -2110,7 +2110,7 @@ wheels = [
 
 [[package]]
 name = "manifolds-rs"
-version = "0.7.0"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beartype" },
@@ -2118,9 +2118,10 @@ dependencies = [
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/74/804586e6c90fc95c23e73874d15f8701ccde7b3dba1170a3c3d09dc69346/manifolds_rs-0.7.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:bd58eeaa05a2628ac6f694741cf7f45140528db5dcc2137bed9fc225bc381eec", size = 16310063, upload-time = "2026-11-17T22:48:11.124Z" },
-    { url = "https://files.pythonhosted.org/packages/47/88/0187c2b64f2e6ba058de42b2970730f28722c1ebe6057caa297e4a405668/manifolds_rs-0.7.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:f71bf5a7b815e40933ac136ad68ee5298cb0d739aed7e1b1e44dcd314207375d", size = 14995227, upload-time = "2026-11-17T22:48:13.333Z" },
-    { url = "https://files.pythonhosted.org/packages/bd/34/8b25ccb1d791630e69c972d8672c27d742179068e72cb6429aca8083bc34/manifolds_rs-0.7.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:d81143e2487607f6dc3eefa3a3eff4dd3a6d3bbe2653754eb1a276130009c7f0", size = 17373756, upload-time = "2026-11-17T22:48:15.437Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/15/a948c4d52a058bb2efea911966fafdf4692ffbea83c131f02b6a047da40d/manifolds_rs-0.8.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:4eb960e5bf58be0773e3df4a5770975110d8766542fad0d5416548ade2837235", size = 16532766, upload-time = "2026-12-04T13:13:40.784Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/db/ac3861f4c5b5496aa5dbe64450ec1bb43f7fa98f722f5e7a4239aec190f7/manifolds_rs-0.8.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:732a48264abc87310335cdd341c15df397f1e027944f706a90b980d760f7f68d", size = 15204062, upload-time = "2026-12-04T13:13:43.05Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/59/1eed921ef973abccb022b2f76342e52909fb38b101f8aea8cac62078e3b1/manifolds_rs-0.8.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:209fce7636470b832f1079425be45da81d039660da040739567b862a520b0d79", size = 16061387, upload-time = "2026-12-04T13:13:45.301Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/67/8c30bcf09e1be70f601bfefea066ed9cec255adc79c387a5584c58e7eac1/manifolds_rs-0.8.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:29e4f74b7150d32d1b6215a07b25ffb6a06834e70f8b43d4909be1b4bfb1f230", size = 17597673, upload-time = "2026-12-04T13:13:47.677Z" },
 ]
 
 [[package]]
