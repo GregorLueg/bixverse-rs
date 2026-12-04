@@ -1,7 +1,7 @@
 //! Sparse matrix formats, sparse operations and helpers to transform different
 //! formats into each other. Free of any dense linear algebra dependency.
 
-use num_traits::Float;
+use num_traits::{AsPrimitive, Float, PrimInt};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::ops::{Add, AddAssign, Mul};
@@ -1128,16 +1128,18 @@ where
 /// `(new_indptr, cursors, sorted)`, where `cursors` is
 /// `chunks.len() * new_major` long and laid out chunk-major, and `sorted`
 /// says whether every old major run has strictly ascending minor indices.
-fn transpose_cursors<T, U>(
+fn transpose_cursors<T, U, C>(
     sparse_data: &CompressedSparseData2<T, U>,
     chunks: &[(usize, usize)],
     new_major: usize,
-) -> (Vec<u64>, Vec<u64>, bool)
+) -> (Vec<u64>, Vec<C>, bool)
 where
     T: BixverseNumeric,
     U: BixverseNumeric,
+    C: PrimInt + Send + Sync + AsPrimitive<u64> + AsPrimitive<usize>,
+    u64: AsPrimitive<C>,
 {
-    let mut cursors = vec![0u64; chunks.len() * new_major];
+    let mut cursors = vec![C::zero(); chunks.len() * new_major];
 
     let sorted = chunks
         .par_iter()
@@ -1149,7 +1151,8 @@ where
                 let hi = sparse_data.indptr[major + 1] as usize;
                 let run = &sparse_data.indices[lo..hi];
                 for &minor in run {
-                    counts[minor as usize] += 1;
+                    let c = &mut counts[minor as usize];
+                    *c = *c + C::one();
                 }
                 sorted &= run.windows(2).all(|w| w[0] < w[1]);
             }
@@ -1161,7 +1164,7 @@ where
     let mut new_indptr = vec![0u64; new_major + 1];
     for counts in cursors.chunks(new_major.max(1)) {
         for (total, &count) in new_indptr[1..].iter_mut().zip(counts.iter()) {
-            *total += count;
+            *total += AsPrimitive::<u64>::as_(count);
         }
     }
     cumulate_indptr(&mut new_indptr);
@@ -1173,8 +1176,8 @@ where
     for counts in cursors.chunks_mut(new_major.max(1)) {
         for (count, offset) in counts.iter_mut().zip(running.iter_mut()) {
             let start = *offset;
-            *offset += *count;
-            *count = start;
+            *offset += AsPrimitive::<u64>::as_(*count);
+            *count = start.as_();
         }
     }
 
@@ -1196,10 +1199,10 @@ where
 ///   into at a time; `None` walks every run once, front to back. Banding
 ///   needs strictly ascending minor indices within each old major run.
 #[allow(clippy::too_many_arguments)]
-fn transpose_scatter<T, U>(
+fn transpose_scatter<T, U, C>(
     sparse_data: &CompressedSparseData2<T, U>,
     chunks: &[(usize, usize)],
-    cursors: &mut [u64],
+    cursors: &mut [C],
     new_major: usize,
     band: Option<usize>,
     out_indices: &mut [u32],
@@ -1208,6 +1211,7 @@ fn transpose_scatter<T, U>(
 ) where
     T: BixverseNumeric,
     U: BixverseNumeric,
+    C: PrimInt + Send + Sync + AsPrimitive<usize>,
 {
     let indices_ptr = ScatterPtr(out_indices.as_mut_ptr());
     let (data_src, data_ptr) = match out_data {
@@ -1240,8 +1244,8 @@ fn transpose_scatter<T, U>(
                             break;
                         }
                         *rd += 1;
-                        let pos = cursor[minor] as usize;
-                        cursor[minor] += 1;
+                        let pos: usize = cursor[minor].as_();
+                        cursor[minor] = cursor[minor] + C::one();
 
                         // SAFETY: `pos` sits in the run this chunk owns for
                         // `minor`, which no other worker touches, and every
@@ -1260,6 +1264,102 @@ fn transpose_scatter<T, U>(
                 band_lo = band_hi;
             }
         });
+}
+
+/// Count and scatter phases of the transpose, with write cursors of type `C`.
+///
+/// ### Params
+///
+/// * `sparse_data` - The matrix being transposed
+/// * `chunks` - Half-open ranges partitioning the old major axis
+/// * `new_major` - Length of the new major axis
+/// * `band` - Scatter band width, see [`TRANSPOSE_MINOR_BAND`]; ignored if a
+///   run has unsorted minor indices
+/// * `out_indices` - Destination for the new minor indices
+/// * `out_data` - Optional `(source, destination)` for the counts layer
+/// * `out_data2` - Optional `(source, destination)` for the second layer
+///
+/// ### Returns
+///
+/// The transposed `indptr`.
+fn transpose_with_cursors<T, U, C>(
+    sparse_data: &CompressedSparseData2<T, U>,
+    chunks: &[(usize, usize)],
+    new_major: usize,
+    band: usize,
+    out_indices: &mut [u32],
+    out_data: Option<(&[T], &mut [T])>,
+    out_data2: Option<(&[U], &mut [U])>,
+) -> Vec<u64>
+where
+    T: BixverseNumeric,
+    U: BixverseNumeric,
+    C: PrimInt + Send + Sync + AsPrimitive<u64> + AsPrimitive<usize>,
+    u64: AsPrimitive<C>,
+{
+    let (new_indptr, mut cursors, sorted) =
+        transpose_cursors::<T, U, C>(sparse_data, chunks, new_major);
+    transpose_scatter(
+        sparse_data,
+        chunks,
+        &mut cursors,
+        new_major,
+        sorted.then_some(band),
+        out_indices,
+        out_data,
+        out_data2,
+    );
+    new_indptr
+}
+
+/// Count and scatter phases of the transpose.
+///
+/// The cursor array holds `chunks.len() * new_major` slot positions, so its
+/// width matters once the new major axis is long: `u32` cursors whenever every
+/// slot fits, which is any matrix with at most `u32::MAX` stored values, and
+/// `u64` only past that.
+///
+/// ### Params
+///
+/// As [`transpose_with_cursors`].
+///
+/// ### Returns
+///
+/// The transposed `indptr`.
+fn transpose_into<T, U>(
+    sparse_data: &CompressedSparseData2<T, U>,
+    chunks: &[(usize, usize)],
+    new_major: usize,
+    band: usize,
+    out_indices: &mut [u32],
+    out_data: Option<(&[T], &mut [T])>,
+    out_data2: Option<(&[U], &mut [U])>,
+) -> Vec<u64>
+where
+    T: BixverseNumeric,
+    U: BixverseNumeric,
+{
+    if sparse_data.get_nnz() <= u32::MAX as usize {
+        transpose_with_cursors::<T, U, u32>(
+            sparse_data,
+            chunks,
+            new_major,
+            band,
+            out_indices,
+            out_data,
+            out_data2,
+        )
+    } else {
+        transpose_with_cursors::<T, U, u64>(
+            sparse_data,
+            chunks,
+            new_major,
+            band,
+            out_indices,
+            out_data,
+            out_data2,
+        )
+    }
 }
 
 /// Half-open ranges the transpose should split the old major axis into.
@@ -1327,20 +1427,17 @@ where
     let mut new_data2: Option<Vec<U>> =
         sparse_data.data_2.as_ref().map(|_| vec![U::default(); nnz]);
 
-    let (new_indptr, mut cursors, sorted) = transpose_cursors(sparse_data, chunks, new_major);
-
     let data_pair = has_data.then_some((sparse_data.data.as_slice(), new_data.as_mut_slice()));
     let data2_pair = match (&sparse_data.data_2, &mut new_data2) {
         (Some(src), Some(dst)) => Some((src.as_slice(), dst.as_mut_slice())),
         _ => None,
     };
 
-    transpose_scatter(
+    let new_indptr = transpose_into(
         sparse_data,
         chunks,
-        &mut cursors,
         new_major,
-        sorted.then_some(band),
+        band,
         &mut new_indices,
         data_pair,
         data2_pair,
@@ -1436,7 +1533,6 @@ where
     };
 
     let chunks = major_axis_chunks(sparse_data);
-    let (new_indptr, mut cursors, sorted) = transpose_cursors(sparse_data, &chunks, new_major);
 
     let (data_pair, data2_pair) = if use_second_layer {
         let src = sparse_data
@@ -1453,12 +1549,11 @@ where
         )
     };
 
-    transpose_scatter(
+    let new_indptr = transpose_into(
         sparse_data,
         &chunks,
-        &mut cursors,
         new_major,
-        sorted.then_some(TRANSPOSE_MINOR_BAND),
+        TRANSPOSE_MINOR_BAND,
         &mut new_indices,
         data_pair,
         data2_pair,
@@ -2519,6 +2614,45 @@ mod tests {
             assert_eq!(parallel.cs_type.is_csc(), serial.cs_type.is_csc());
             assert_eq!(parallel.shape, serial.shape);
         }
+    }
+
+    /// The `u64` cursors only run past `u32::MAX` stored values, so force them
+    /// on the fixture and check they place every entry as the `u32` ones do.
+    #[test]
+    fn test_transpose_u64_cursors_match_u32() {
+        let csr = transpose_fixture();
+        let nnz = csr.get_nnz();
+        let (new_major, _) = converted_layout(&csr);
+        let chunks = [(0, 2), (2, 5)];
+
+        let run = |wide: bool| {
+            let mut indices = vec![0u32; nnz];
+            let mut data = vec![0.0; nnz];
+            let indptr = if wide {
+                transpose_with_cursors::<_, _, u64>(
+                    &csr,
+                    &chunks,
+                    new_major,
+                    2,
+                    &mut indices,
+                    Some((&csr.data, &mut data)),
+                    None,
+                )
+            } else {
+                transpose_with_cursors::<_, _, u32>(
+                    &csr,
+                    &chunks,
+                    new_major,
+                    2,
+                    &mut indices,
+                    Some((&csr.data, &mut data)),
+                    None,
+                )
+            };
+            (indptr, indices, data)
+        };
+
+        assert_eq!(run(true), run(false));
     }
 
     /// A run with unsorted minor indices cannot be banded; the scatter falls
