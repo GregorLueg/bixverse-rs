@@ -353,6 +353,14 @@ Bonsai trees over cells or meta cells.
 - `relayout_bonsai`: The tree laid out again without searching.
 - `set_bonsai_embedding`: Store the leaf coordinates as an embedding.
 
+## bv.cnv
+
+Copy number inference from expression.
+
+- `LOG_ODDS_COLUMNS`
+- `CnvResult`: Output of `infer_cnv`.
+- `infer_cnv`: Copy number inference from expression against normal reference cells.
+
 ## bv.metacells
 
 Meta cell generators, quality metrics, merging and persistence.
@@ -499,6 +507,7 @@ Parameter bundles for the single cell suite.
 - `CellphonedbParams`: Parameters for the CellPhoneDB analysis
 - `CellsweepParams`: Default parameters for CellSweep denoising
 - `CistargetParams`: Wrapper function to CisTarget parameters
+- `CnvParams`: Wrapper function for the copy number inference parameters
 - `DialogueHlmParams`: Wrapper function for the DIALOGUE mixed model parameters
 - `DialoguePmdParams`: Wrapper function for the DIALOGUE decomposition parameters
 - `DialogueRefineParams`: Wrapper function for the DIALOGUE refinement parameters

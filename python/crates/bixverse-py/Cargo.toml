@@ -18,7 +18,7 @@ py-common.workspace = true
 bixverse-atac = { workspace = true, features = ["h5"] }
 # The single cell crates, no extendr, so no libR on the link line. Python
 # extras cannot switch Rust features, so the wheel carries every sc feature.
-bixverse-sc = { workspace = true, features = ["multi-modal", "bonsai"] }
+bixverse-sc = { workspace = true, features = ["multi-modal", "bonsai", "cnv"] }
 # `hdf5-static` compiles the bundled HDF5 C library instead of linking a
 # system one, so the wheel loads without an HDF5 install. `parquet` hands the
 # h5ad / 10x obs and var to DuckDB.

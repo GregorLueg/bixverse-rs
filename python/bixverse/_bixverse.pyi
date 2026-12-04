@@ -869,6 +869,18 @@ def gene_trends(
     branch_params: dict[str, object],
     gene_trend_params: dict[str, object],
 ) -> dict[str, Any]: ...
+def sc_infer_cnv(
+    f_path_cell: str,
+    cell_indices: np.ndarray,
+    gene_indices: np.ndarray,
+    chrom: np.ndarray,
+    start: np.ndarray,
+    end: np.ndarray,
+    params: dict[str, object],
+    ref_rows: np.ndarray,
+    ref_group: np.ndarray | None = None,
+    verbose: int = 1,
+) -> dict[str, Any]: ...
 def sc_bonsai(
     f_path_gene: str,
     f_path_cell: str,
@@ -1307,6 +1319,7 @@ def atac_reduce_regions(
     chrom: list[str], start: list[int], end: list[int]
 ) -> dict[str, Any]: ...
 def atac_tss_positions(path: Path, biotypes: list[str]) -> dict[str, Any]: ...
+def gtf_gene_loci(path: Path) -> dict[str, Any]: ...
 def atac_fragment_profiles(
     fragments: Path,
     barcodes: list[str],

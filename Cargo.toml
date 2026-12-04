@@ -52,6 +52,7 @@ approx = "0.5.1"
 ann-search-rs = { version = "0.14.0", default-features = false }
 bincode = { version = "2.0.1", features = ["serde"] }
 bonsai-rs = { version = "0.5.0", features = ["sanity"] }
+cnv-sc-rs = "0.1.0"
 cubecl = { version = "0.11.0", features = ["wgpu"] }
 cubecl-utils-rs = "0.2.0"
 cubek = { version = "0.3.0", features = ["matmul"] }
@@ -100,3 +101,7 @@ xxhash-rust = { version = "0.8.19", features = ["xxh3"] }
 # anndata Zarr (v2 and v3); same version and codecs as scx-core, so one copy
 zarrs = { version = "0.23", default-features = false, features = ["filesystem", "sharding", "crc32c", "zstd", "gzip", "zlib"] }
 zstd = "0.14.0"
+
+# Local cnv-sc-rs (branch feat-error) until its next release. Drop before publishing.
+[patch.crates-io]
+cnv-sc-rs = { path = "/Users/gregorlueg/repos/shared/cnv-sc-rs" }

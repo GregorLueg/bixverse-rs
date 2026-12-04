@@ -1248,6 +1248,65 @@ class BonsaiParams:
 
 @beartype(conf=_CONF)
 @dataclass(frozen=True, kw_only=True, slots=True)
+class CnvParams:
+    """Wrapper function for the copy number inference parameters
+
+    Parameters for `infer_cnv()`. The defaults are numbat's (`run_numbat`), plus
+    the binning of the smoothed signal, which is cnv-sc-rs's.
+
+    Attributes:
+        exclude: Regions whose genes are left out (MHC and the IG / TR loci) in
+            this genome build, or `"none"`.
+        window: Running-mean window of the smoothed signal, in genes.
+        cap: Symmetric cap on the per-gene log-ratio before smoothing.
+        bin_size: Kept genes per bin of the smoothed signal.
+        init_k: Leaf clusters cut from the cell hierarchy.
+        min_cells: A pseudobulk needs more than this many cells.
+        t: HMM transition probability between copy number states.
+        logphi_min: `log2` fold change of a single-copy event.
+        min_genes: Segments up to this many genes are smoothed away.
+        min_llr: Segments with a lower log-likelihood ratio count as neutral.
+        min_overlap: Overlap fraction that links two segments in the consensus.
+        max_entropy: Segments with a higher mean `p_cnv` entropy are not
+            confident.
+        p_multi: Probability threshold of the multi-state test.
+        block_cells: Cells read from the store per block. Bounds the counts held
+            in memory at once.
+    """
+
+    exclude: Literal["hg38", "hg19", "none"] = "hg38"
+    window: int = 101
+    cap: float = 3.0
+    bin_size: int = 100
+    init_k: int = 3
+    min_cells: int = 50
+    t: float = 1e-5
+    logphi_min: float = 0.25
+    min_genes: int = 10
+    min_llr: float = 5.0
+    min_overlap: float = 0.45
+    max_entropy: float = 0.5
+    p_multi: float = 1.0 - 1e-4
+    block_cells: int = 8192
+
+    def __post_init__(self) -> None:
+        check_range("window", self.window, 1, None, False, True)
+        check_range("cap", self.cap, 0, None, True, True)
+        check_range("bin_size", self.bin_size, 1, None, False, True)
+        check_range("init_k", self.init_k, 1, None, False, True)
+        check_range("min_cells", self.min_cells, 0, None, False, True)
+        check_range("t", self.t, 0, 1, True, False)
+        check_range("logphi_min", self.logphi_min, 0, None, True, True)
+        check_range("min_genes", self.min_genes, 0, None, False, True)
+        check_range("min_overlap", self.min_overlap, 0, 1, False, False)
+        check_range("max_entropy", self.max_entropy, 0, None, False, True)
+        check_range("p_multi", self.p_multi, 0, 1, False, False)
+        check_range("block_cells", self.block_cells, 1, None, False, True)
+        _extras.run(self)
+
+
+@beartype(conf=_CONF)
+@dataclass(frozen=True, kw_only=True, slots=True)
 class BranchSelectionParams:
     """Wrapper function for the branch cell selection parameters
 
@@ -3996,6 +4055,7 @@ __all__ = [
     "CellphonedbParams",
     "CellsweepParams",
     "CistargetParams",
+    "CnvParams",
     "DialogueHlmParams",
     "DialoguePmdParams",
     "DialogueRefineParams",

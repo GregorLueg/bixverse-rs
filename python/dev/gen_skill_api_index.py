@@ -43,6 +43,7 @@ MODULES: tuple[str, ...] = (
     "dialogue",
     "traj",
     "trees",
+    "cnv",
     "metacells",
     "mm",
     "atac",

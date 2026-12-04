@@ -226,6 +226,33 @@ pub fn atac_reduce_regions<'py>(
 // Annotation //
 ////////////////
 
+/// Gene loci from a GTF.
+///
+/// ### Params
+///
+/// * `path` - The GTF
+///
+/// ### Returns
+///
+/// Dict of `gene_id`, `gene_name`, `biotype`, `chrom`, `start` (0-based)
+/// and `end` (exclusive), one entry per gene.
+#[pyfunction]
+pub fn gtf_gene_loci<'py>(py: Python<'py>, path: PathBuf) -> PyResult<Bound<'py, PyDict>> {
+    let genes = py.detach(|| read_gtf_genes(&path)).map_err(atac_err)?;
+    let out = PyDict::new(py);
+    let strings =
+        |f: fn(&GeneRecord) -> &String| genes.iter().map(|g| f(g).clone()).collect::<Vec<_>>();
+    out.set_item("gene_id", strings(|g| &g.gene_id))?;
+    out.set_item("gene_name", strings(|g| &g.gene_name))?;
+    out.set_item("biotype", strings(|g| &g.biotype))?;
+    out.set_item("chrom", strings(|g| &g.chrom))?;
+    let start: Vec<u32> = genes.iter().map(|g| g.start).collect();
+    let end: Vec<u32> = genes.iter().map(|g| g.end).collect();
+    out.set_item("start", start.into_pyarray(py))?;
+    out.set_item("end", end.into_pyarray(py))?;
+    Ok(out)
+}
+
 /// TSS positions from a GTF.
 ///
 /// ### Params

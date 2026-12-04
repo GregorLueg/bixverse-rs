@@ -45,6 +45,12 @@ pub enum ScErrors {
     #[error("Error from the sanity-sc-rs crate: {0}")]
     SanityRsError(#[from] bonsai_rs::sanity_sc_rs::errors::SanityErrors),
 
+    // -- cnv-sc-rs --
+    /// Propagate errors from the cnv-sc-rs crate
+    #[cfg(feature = "cnv")]
+    #[error("Error from the cnv-sc-rs crate: {0}")]
+    CnvRsError(#[from] cnv_sc_rs::errors::CnvErrors),
+
     /// Most of the supplied kNN indices point outside the cell set
     ///
     /// The usual cause is a kNN computed against a reference index rather than

@@ -6,6 +6,8 @@
 #[cfg(feature = "bonsai")]
 pub mod bonsai;
 pub mod cellphonedb;
+#[cfg(feature = "cnv")]
+pub mod cnv;
 pub mod dge_lr;
 pub mod dge_pathway_scores;
 pub mod dialogue;
