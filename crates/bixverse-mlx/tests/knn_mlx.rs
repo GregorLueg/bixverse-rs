@@ -7,6 +7,7 @@ use rand::prelude::*;
 use rustc_hash::FxHashSet;
 
 use bixverse_mlx::sc::knn::{dispatch_knn_mlx, knn_query_mlx, knn_with_dist_mlx};
+use bixverse_sc::sc_batch_correction::batch_utils::batch_knn_search;
 use bixverse_sc::sc_processing::knn::{KnnParams, generate_knn_with_dist};
 use bixverse_sc::sc_processing::knn_device::KnnParamsGpu;
 
@@ -184,39 +185,40 @@ fn test_knn_query_mlx_nndescent_falls_back_to_cagra() {
 }
 
 /// A PiPNN cross-query builds on the reference and beam searches it on the
-/// device: query points copied from the reference find themselves.
+/// device. Fresh query points from the same blobs are measured against exact
+/// CPU neighbours, so a beam that is too narrow shows up as lost recall.
 #[test]
-fn test_knn_query_mlx_pipnn_finds_copies() {
-    let (n, k) = (1500usize, 10usize);
-    let reference = blobs(n, 16, 6, 11);
-    let query = Mat::from_fn(200, 16, |i, j| reference[(i * 7, j)]);
-    let params = KnnParamsGpu {
-        knn_method: "pipnn".to_string(),
-        k,
+fn test_knn_query_mlx_pipnn_cross_recall() {
+    let (n_ref, n_query, k) = (1500usize, 200usize, 10usize);
+    let all = blobs(n_ref + n_query, 16, 6, 11);
+    let reference = Mat::from_fn(n_ref, 16, |i, j| all[(i, j)]);
+    let query = Mat::from_fn(n_query, 16, |i, j| all[(n_ref + i, j)]);
+    let exact = KnnParams {
+        knn_method: "exhaustive".to_string(),
         ..Default::default()
     };
+    let (want, _) = batch_knn_search(query.as_ref(), reference.as_ref(), k, &exact, 42, 0).unwrap();
 
-    let (idx, _) = knn_query_mlx(
-        reference.as_ref(),
-        query.as_ref(),
-        k,
-        &params,
-        42,
-        false,
-        false,
-    )
-    .unwrap();
+    for method in ["cagra", "pipnn"] {
+        let params = KnnParamsGpu {
+            knn_method: method.to_string(),
+            k,
+            ..Default::default()
+        };
+        let (idx, _) = knn_query_mlx(
+            reference.as_ref(),
+            query.as_ref(),
+            k,
+            &params,
+            42,
+            false,
+            false,
+        )
+        .unwrap();
 
-    assert_eq!(idx.len(), 200);
-    assert!(idx.iter().all(|row| row.len() == k));
-    let found = idx
-        .iter()
-        .enumerate()
-        .filter(|(i, row)| row.contains(&(i * 7)))
-        .count();
-    assert!(
-        found >= 190,
-        "only {} of 200 query points found themselves",
-        found
-    );
+        assert_eq!(idx.len(), n_query);
+        assert!(idx.iter().all(|row| row.len() == k), "{method}: short rows");
+        let r = recall(&idx, &want);
+        assert!(r > 0.9, "{method}: cross-query recall {r:.4}");
+    }
 }

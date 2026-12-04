@@ -652,4 +652,24 @@ mod tests {
         let n = 300;
         check_csc_to_csr(n, 100, 8 * n);
     }
+
+    /// An `indptr` past `u32::MAX` is refused before anything is uploaded,
+    /// and the error keeps its type through `CoreErrors` into `GpuErrors`.
+    #[test]
+    fn test_from_parts_refuses_indptr_past_u32() {
+        let Some(device) = try_device() else { return };
+        let client = cubecl::Device::from(device.clone()).client();
+        let err = GpuCompressedSparseData::<f32>::from_parts(
+            &[1.0],
+            &[0],
+            &[0, u32::MAX as u64 + 1],
+            CompressedSparseFormat::Csr,
+            (1, 1),
+            &client,
+        );
+        assert!(matches!(
+            err,
+            Err(GpuErrors::Core(CoreErrors::IndptrExceedsU32 { .. }))
+        ));
+    }
 }

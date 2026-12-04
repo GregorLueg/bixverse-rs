@@ -23,8 +23,8 @@ res.segments.filter(pl.col("state_post") != "neu")
 **Gotchas.** Pick several normal cell types as the reference and leave
 `pool_reference` off: each cell is compared against the profile it correlates
 best with. Genes off chromosomes 1 to 22 are dropped. Gene loci come from a
-GTF (matched on `gene_id`, versions ignored, or on `gene_name`) or from a
-frame with `gene_id`, `chrom`, `start` and `end`.
+GTF (matched on `gene_id`, Ensembl versions ignored, or on `gene_name`) or
+from a frame with `gene_id`, `chrom`, `start` and `end`, 0-based half-open.
 """
 
 from bixverse._core.cnv import LOG_ODDS_COLUMNS, CnvResult, infer_cnv

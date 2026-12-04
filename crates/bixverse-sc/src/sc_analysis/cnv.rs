@@ -18,10 +18,7 @@ use serde::Deserialize;
 pub use cnv_sc_rs;
 
 use crate::prelude::*;
-use bixverse_sc_data::store::reader::SingleCellReading;
-
-/// Marks a store gene that is not part of the CNV input.
-const NO_GENE: u32 = u32::MAX;
+use bixverse_sc_data::store::chunk::{INDEX_DROPPED, gene_subset_map};
 
 ////////////
 // Params //
@@ -118,7 +115,7 @@ pub struct StoreBlocks<'a, R: SingleCellReading> {
     reader: &'a R,
     /// Store cell per row
     cells: &'a [usize],
-    /// Output column per store gene, [`NO_GENE`] if not selected
+    /// Output column per store gene, [`INDEX_DROPPED`] if not selected
     col: Vec<u32>,
     /// Number of selected genes
     n_genes: usize,
@@ -135,20 +132,25 @@ impl<'a, R: SingleCellReading> StoreBlocks<'a, R> {
     ///
     /// ### Returns
     ///
-    /// The source, or [`CoreErrors::InvalidArgument`] for a gene out of range
-    /// or repeated.
+    /// The source, or an `InvalidArgument` error for a gene-major reader, a
+    /// cell out of range, or a gene out of range or repeated. Checking here
+    /// keeps these errors typed: inside a block they could only surface as
+    /// `cnv-sc-rs`'s string-carrying `CountSource`.
     pub fn new(reader: &'a R, cells: &'a [usize], genes: &[usize]) -> Result<Self, ScErrors> {
-        let total = reader.dims().total_genes;
-        let mut col = vec![NO_GENE; total];
-        for (j, &g) in genes.iter().enumerate() {
-            if g >= total || col[g] != NO_GENE {
-                return Err(CoreErrors::InvalidArgument(format!(
-                    "CNV gene {g} is out of range (< {total}) or repeated"
-                ))
-                .into());
-            }
-            col[g] = j as u32;
+        if !reader.is_cell_based() {
+            return Err(CoreErrors::InvalidArgument(
+                "CNV inference reads the cell-major file; got a gene-major reader".into(),
+            )
+            .into());
         }
+        let total_cells = reader.dims().total_cells;
+        if let Some(&bad) = cells.iter().find(|&&c| c >= total_cells) {
+            return Err(CoreErrors::InvalidArgument(format!(
+                "CNV cell {bad} is out of range for a store of {total_cells} cells"
+            ))
+            .into());
+        }
+        let col = gene_subset_map(genes, reader.dims().total_genes)?;
         Ok(Self {
             reader,
             cells,
@@ -159,14 +161,38 @@ impl<'a, R: SingleCellReading> StoreBlocks<'a, R> {
 }
 
 impl<R: SingleCellReading> CellBlocks for StoreBlocks<'_, R> {
+    /// Number of rows.
+    ///
+    /// ### Returns
+    ///
+    /// The number of selected cells.
     fn n_cells(&self) -> usize {
         self.cells.len()
     }
 
+    /// Number of columns.
+    ///
+    /// ### Returns
+    ///
+    /// The number of selected genes.
     fn n_genes(&self) -> usize {
         self.n_genes
     }
 
+    /// Decode rows `lo..hi`, restricted to the selected genes, and hand them
+    /// to `f`.
+    ///
+    /// ### Params
+    ///
+    /// * `lo` - First row of the block
+    /// * `hi` - One past the last row
+    /// * `f` - Consumer of the block's raw counts
+    ///
+    /// ### Returns
+    ///
+    /// What `f` returns, `InvalidParameter` for a range outside the rows, or
+    /// `CountSource` when the store read fails or the block holds more than
+    /// `u32::MAX` entries.
     fn with_block<T>(
         &self,
         lo: usize,
@@ -192,7 +218,7 @@ impl<R: SingleCellReading> CellBlocks for StoreBlocks<'_, R> {
         for w in csr.indptr.windows(2) {
             for k in w[0] as usize..w[1] as usize {
                 let j = self.col[csr.indices[k] as usize];
-                if j != NO_GENE {
+                if j != INDEX_DROPPED {
                     indices.push(j);
                     data.push(csr.data[k]);
                 }
@@ -231,8 +257,10 @@ impl<R: SingleCellReading> CellBlocks for StoreBlocks<'_, R> {
 ///
 /// ### Returns
 ///
-/// The `cnv-sc-rs` result. Gene indices in it (`order`, `bins.kept`) refer to
-/// positions in `gene_indices`, cell indices to positions in `cell_indices`.
+/// The `cnv-sc-rs` result. Cell indices refer to positions in
+/// `cell_indices`. Gene indices in `bins` (`kept`, bin bounds) are in genomic
+/// order; `order.perm` maps a genomic index to its position in
+/// `gene_indices`.
 #[allow(clippy::too_many_arguments)]
 pub fn run_cnv_sc<R: SingleCellReading>(
     cell_reader: &R,
@@ -420,7 +448,56 @@ mod tests {
         let path = write_cells(&synthetic_counts());
         let reader = ParallelSparseReader::new(path.to_str().unwrap()).unwrap();
         let cells = [0usize, 1];
-        assert!(StoreBlocks::new(&reader, &cells, &[3, 3]).is_err());
-        assert!(StoreBlocks::new(&reader, &cells, &[N_GENES]).is_err());
+        let message = |genes: &[usize]| match StoreBlocks::new(&reader, &cells, genes) {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("{genes:?} was accepted"),
+        };
+        assert!(message(&[3, 3]).contains("repeated"));
+        assert!(message(&[N_GENES]).contains("out of range"));
+    }
+
+    /// A cell outside the store and a gene-major reader are refused up front
+    /// as typed errors, not as a `CountSource` string from inside a block.
+    #[test]
+    fn test_store_blocks_rejects_bad_cells_and_gene_reader() {
+        let path = write_cells(&synthetic_counts());
+        let reader = ParallelSparseReader::new(path.to_str().unwrap()).unwrap();
+        let genes = [0usize, 1];
+        assert!(matches!(
+            StoreBlocks::new(&reader, &[0, N_CELLS], &genes),
+            Err(ScErrors::Core(CoreErrors::InvalidArgument(m))) if m.contains("out of range")
+        ));
+
+        let gene_path = NamedTempFile::with_suffix(".bin").unwrap().into_temp_path();
+        bixverse_sc_data::store::gene_file::write_gene_file(
+            path.to_str().unwrap(),
+            gene_path.to_str().unwrap(),
+            None,
+            false,
+        )
+        .unwrap();
+        let gene_reader = ParallelSparseReader::new(gene_path.to_str().unwrap()).unwrap();
+        assert!(matches!(
+            StoreBlocks::new(&gene_reader, &[0, 1], &genes),
+            Err(ScErrors::Core(CoreErrors::InvalidArgument(m))) if m.contains("gene-major")
+        ));
+    }
+
+    /// A block range outside the rows is the one error left to `with_block`.
+    #[test]
+    fn test_store_blocks_rejects_bad_block_range() {
+        let path = write_cells(&synthetic_counts());
+        let reader = ParallelSparseReader::new(path.to_str().unwrap()).unwrap();
+        let cells = [0usize, 1, 2];
+        let blocks = StoreBlocks::new(&reader, &cells, &[0, 1]).unwrap();
+        assert!(matches!(
+            blocks.with_block(2, 1, |_| Ok(())),
+            Err(CnvErrors::InvalidParameter { name: "block", .. })
+        ));
+        assert!(matches!(
+            blocks.with_block(0, 4, |_| Ok(())),
+            Err(CnvErrors::InvalidParameter { name: "block", .. })
+        ));
+        assert!(blocks.with_block(0, 3, |_| Ok(())).is_ok());
     }
 }

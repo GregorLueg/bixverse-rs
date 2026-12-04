@@ -5,30 +5,32 @@ reports the crate it vendored as `bixverse.__core_version__`.
 
 ## 0.4.3
 
-Builds against the `bixverse-rs` workspace at 0.14.0.
+Builds against the `bixverse-rs` workspace at 0.14.0 (ann-search-rs 0.14.0,
+bonsai-rs 0.5.0). Results can differ at the same seed for NN-Descent
+cross-queries (BBKNN, Symphony, fastMNN, Seurat anchors), `"cagra"` in
+`bixverse_gpu` and the Bonsai start tree above 4,096 cells. The
+`"nndescent"` self-kNN is unchanged.
 
 **Breaking**
 
-- CSR row pointers (`indptr`) cross the Rust boundary as `int64`, the scipy
-  and AnnData dtype, instead of `uint32`, so matrices past `2^32` stored values
-  work. `CsrMatrix` still accepts `uint32` and `uint64`.
+- CSR row pointers (`indptr`) cross the Rust boundary as `int64` instead of
+  `uint32`, so matrices past `2^32` values work. `CsrMatrix` still takes
+  `uint32` and `uint64`, stores `int64` and refuses an `indptr` that does not
+  start at 0 or decreases.
 - `ef_budget` on every kNN parameter class is now `epsilon`, the NN-Descent
   query's search bound relaxation.
 - The `embed` extra and `bixverse-gpu` need `manifolds-rs` 0.8.0.
 
 **Features**
 
-- `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map`: scSLIDE landmark
-  by sample densities and sample-level diffusion coordinates.
+- `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map` (`ScSlideParams`,
+  `SampleDmParams`, also in `bv.params`): scSLIDE sample-level trajectories.
 - `bv.io.download_ahern_covid` and the sample trajectories vignette.
-- `knn_method="pipnn"` (CPU and `bixverse_gpu`, wgpu and MLX), with
-  `pipnn_r` and `pipnn_ef_search` (CPU) and `pipnn_r` plus the beam fields
-  (GPU). `bv.embed` and `bvg.embed` take `ann="pipnn"` / `"pipnn_gpu"`.
-- NN-Descent cross-queries (BBKNN, Symphony, fastMNN) can differ at the same
-  seed (ann-search-rs 0.14.0). The `"nndescent"` self-kNN is unchanged.
+- `knn_method="pipnn"` (CPU and `bixverse_gpu`), with `pipnn_r` and
+  `pipnn_ef_search`; `bv.embed` and `bvg.embed` take `ann="pipnn"` /
+  `"pipnn_gpu"`.
 - `bv.cnv.infer_cnv` and `CnvParams`: copy number inference against labelled
-  normal reference cells, out of core, with gene loci from a GTF or a frame.
-  Writes `cnv_reference`, `cnv_leaf`, `cnv_p_tumour` and `cnv_clone` to obs.
+  normal reference cells, out of core, loci from a GTF or a frame.
 
 ## 0.4.2
 

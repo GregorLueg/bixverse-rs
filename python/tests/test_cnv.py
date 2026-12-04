@@ -37,6 +37,21 @@ def _loci() -> pl.DataFrame:
     )
 
 
+def _write_gtf(path, loci: pl.DataFrame, gene_ids: list[str], gene_names: list[str]):
+    """One gene line per locus; GTF is 1-based and closed."""
+    lines = [
+        f"{c}\ttest\tgene\t{s + 1}\t{e}\t.\t+\t.\t"
+        f'gene_id "{gid}"; gene_name "{name}"; gene_type "protein_coding";'
+        for (c, s, e), gid, name in zip(
+            loci.select("chrom", "start", "end").iter_rows(),
+            gene_ids,
+            gene_names,
+            strict=True,
+        )
+    ]
+    path.write_text("\n".join(lines) + "\n")
+
+
 @pytest.fixture(scope="module")
 def sc(tmp_path_factory):
     """Normal T and B cells, then tumour cells gaining chr2 and losing the
@@ -99,14 +114,10 @@ def test_infer_cnv_writes_obs(sc, res):
 
 def test_infer_cnv_gtf_matches_frame(sc, res, tmp_path):
     loci = _loci()
-    # GTF is 1-based and closed, the reader hands back 0-based half-open
-    lines = [
-        f"{c}\ttest\tgene\t{s + 1}\t{e}\t.\t+\t.\t"
-        f'gene_id "{g}"; gene_name "G{i}"; gene_type "protein_coding";'
-        for i, (g, c, s, e) in enumerate(loci.iter_rows())
-    ]
     gtf = tmp_path / "genes.gtf"
-    gtf.write_text("\n".join(lines) + "\n")
+    _write_gtf(
+        gtf, loci, loci["gene_id"].to_list(), [f"G{i}" for i in range(loci.height)]
+    )
     via_gtf = bv.cnv.infer_cnv(
         sc,
         reference_key="cell_type",
@@ -122,12 +133,98 @@ def test_infer_cnv_gtf_matches_frame(sc, res, tmp_path):
     np.testing.assert_allclose(via_gtf.p_tumour, res.p_tumour, equal_nan=True)
 
 
+def test_infer_cnv_gtf_matches_on_gene_name(sc, res, tmp_path):
+    """`match_on="gene_name"` matches the store ids verbatim, version
+    included, against the gene_name attribute."""
+    loci = _loci()
+    gtf = tmp_path / "names.gtf"
+    _write_gtf(
+        gtf, loci, [f"X{i}" for i in range(loci.height)], loci["gene_id"].to_list()
+    )
+    via_name = bv.cnv.infer_cnv(
+        sc,
+        reference_key="cell_type",
+        reference_groups=["T", "B"],
+        gtf=gtf,
+        match_on="gene_name",
+        cnv_params=CnvParams(block_cells=128),
+        verbose=False,
+    )
+    assert via_name.genes_used == res.genes_used
+    np.testing.assert_allclose(via_name.p_tumour, res.p_tumour, equal_nan=True)
+
+
+def test_infer_cnv_pooled_reference(sc):
+    """Pooled, the B-cell lineage genes on chr1 read as a copy number change;
+    one profile per label keeps them neutral."""
+    pooled = bv.cnv.infer_cnv(
+        sc,
+        reference_key="cell_type",
+        reference_groups=["T", "B"],
+        genes=_loci(),
+        pool_reference=True,
+        cnv_params=CnvParams(block_cells=128),
+        verbose=False,
+    )
+    assert pooled.reference_names == ("reference",)
+    refs = sc.obs(cols=["cnv_reference"], filtered=True)["cnv_reference"]
+    assert set(refs.drop_nulls().to_list()) == {"reference"}
+    calls = pooled.segments.filter(pl.col("state_post") != "neu")
+    assert set(calls["chrom"].to_list()) == {1, 2, 3}
+
+
+def test_infer_cnv_without_events(tmp_path):
+    """Every cell normal: no consensus segment, so no posteriors and no
+    tumour call, with a warning rather than an error."""
+    rng = np.random.default_rng(11)
+    n_genes = GENES_PER_CHROM * N_CHROM + N_OFF
+    base = rng.gamma(2.0, 1.0, n_genes)
+    labels = ["T"] * 200 + ["epi"] * 200
+    counts = sp.csr_matrix(
+        rng.poisson(np.tile(base, (len(labels), 1))).astype(np.float32)
+    )
+    obs = pl.DataFrame(
+        {"cell_id": [f"c{i}" for i in range(len(labels))], "cell_type": labels}
+    )
+    flat = bv.io.load_csr(
+        tmp_path / "flat", counts, obs, _loci().select("gene_id"), qc=QC, verbose=False
+    )
+    out = bv.cnv.infer_cnv(
+        flat,
+        reference_key="cell_type",
+        reference_groups=["T"],
+        genes=_loci(),
+        cnv_params=CnvParams(block_cells=128),
+        verbose=False,
+    )
+    assert out.segments.filter(pl.col("state_post") != "neu").height == 0
+    assert out.log_odds.shape[1] == 0
+    assert np.isnan(out.p_tumour).all()
+
+
+def test_strip_version_only_touches_ensembl_ids():
+    from bixverse._core.cnv import _strip_version
+
+    got = _strip_version(
+        ["ENSG00000141510.18", "ENSMUSG00000059552.4", "AC012345.1", "TP53", "ENSG1"]
+    )
+    assert got == [
+        "ENSG00000141510",
+        "ENSMUSG00000059552",
+        "AC012345.1",
+        "TP53",
+        "ENSG1",
+    ]
+
+
 def test_infer_cnv_guards(sc):
     kw = {"reference_key": "cell_type", "verbose": False}
     with pytest.raises(ValueError, match="exactly one"):
         bv.cnv.infer_cnv(sc, reference_groups=["T"], **kw)
     with pytest.raises(ValueError, match="No kept cell"):
         bv.cnv.infer_cnv(sc, reference_groups=["NK"], genes=_loci(), **kw)
+    with pytest.raises(ValueError, match="wrap a single one"):
+        bv.cnv.infer_cnv(sc, reference_groups="T", genes=_loci(), **kw)
     with pytest.raises(ValueError, match="no column"):
         bv.cnv.infer_cnv(
             sc,

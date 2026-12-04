@@ -8,6 +8,7 @@ import pytest
 
 import bixverse as bv
 from bixverse import _bixverse, pp, traj
+from bixverse._core.scslide import _phenotype_matrix
 from bixverse.params import MinQualityParams, SyntheticDataParams, to_rust
 
 QC = MinQualityParams(min_unique_genes=1, min_lib_size=1, min_cells=1)
@@ -83,6 +84,24 @@ def test_scslide_cross_fitting(sc):
     assert res.counts.sum() == (sc.n_cells - PARAMS.n_landmarks) * PARAMS.k_count
 
 
+def test_phenotype_matrix_numeric_and_factor_columns():
+    """A numeric column enters as one column of its values, a string column
+    one-hot over its sorted levels, both in sample order."""
+    obs = pl.DataFrame(
+        {
+            "donor": ["b", "b", "a", "c", "a"],
+            "age": [40, 40, 25, 61, 25],
+            "status": ["sick", "sick", "well", "sick", "well"],
+        }
+    )
+    y, meta = _phenotype_matrix(obs, "donor", ["age", "status"], ["a", "b", "c"])
+    assert y.shape == (3, 3)
+    assert meta["sample"].to_list() == ["a", "b", "c"]
+    np.testing.assert_array_equal(y[:, 0], [25.0, 40.0, 61.0])
+    # levels sort as "sick" < "well"
+    np.testing.assert_array_equal(y[:, 1:], [[0.0, 1.0], [1.0, 0.0], [1.0, 0.0]])
+
+
 def test_scslide_numeric_phenotype(sc):
     res = traj.run_scslide(sc, "sample_id", "age", scslide_params=PARAMS, verbose=False)
     assert res.sample_meta["age"].dtype == pl.Float64
@@ -121,10 +140,39 @@ def test_sample_diffusion_map(res):
     dm = traj.sample_diffusion_map(res, dm_params=traj.SampleDmParams(n_dcs=3, k=4))
     assert dm.dcs.height == N_SAMPLES
     assert dm.dcs.columns == ["sample", "condition", "DC_1", "DC_2", "DC_3"]
-    assert dm.residuals.shape == res.counts.shape
     assert np.isfinite(dm.dcs.select("DC_1", "DC_2", "DC_3").to_numpy()).all()
+    # Pearson residuals of the counts: (c - e) / sqrt(e), e from the margins
+    c = res.counts.astype(np.float64)
+    e = np.outer(c.sum(axis=1), c.sum(axis=0)) / c.sum()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        want = np.where(e > 0, (c - e) / np.sqrt(e), 0.0)
+    np.testing.assert_allclose(dm.residuals, want, rtol=1e-10, atol=1e-12)
 
 
-def test_sample_diffusion_map_lowers_k(res, caplog):
-    dm = traj.sample_diffusion_map(res, dm_params=traj.SampleDmParams(n_dcs=2, k=50))
-    assert dm.params["k"] == N_SAMPLES - 2
+def test_sample_diffusion_map_lowers_k_and_n_dcs(res, caplog):
+    with caplog.at_level("WARNING", logger="bixverse._core.scslide"):
+        dm = traj.sample_diffusion_map(
+            res, dm_params=traj.SampleDmParams(n_dcs=20, k=50)
+        )
+    assert dm.params["k"] == N_SAMPLES - 1
+    assert dm.params["n_dcs"] == N_SAMPLES - 2
+    assert "do not fit" in caplog.text
+
+
+def test_sample_diffusion_map_keeps_k_at_the_boundary(res, caplog):
+    """`k = n_samples - 1` fits and is used as given."""
+    with caplog.at_level("WARNING", logger="bixverse._core.scslide"):
+        dm = traj.sample_diffusion_map(
+            res, dm_params=traj.SampleDmParams(n_dcs=3, k=N_SAMPLES - 1)
+        )
+    assert dm.params["k"] == N_SAMPLES - 1
+    assert "do not fit" not in caplog.text
+
+
+def test_scslide_params_cross_field_checks():
+    with pytest.raises(ValueError, match="wnn_k"):
+        traj.ScSlideParams(wnn_k=50, knn_range=40)
+    with pytest.raises(ValueError, match="k_count"):
+        traj.ScSlideParams(k_count=6, wnn_k=5)
+    # pipnn is a valid kNN method here as everywhere else
+    assert traj.ScSlideParams(knn_method="pipnn").knn_method == "pipnn"

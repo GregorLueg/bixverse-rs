@@ -957,6 +957,45 @@ pub fn bbknn_balanced_neighbours(
 mod tests {
     use super::*;
 
+    /// Every approximate arm of the per-batch search against exhaustive: the
+    /// batch-balanced rows must hold nearly the same neighbours.
+    #[test]
+    fn test_batch_balanced_knn_methods_match_exhaustive() {
+        use rand::rngs::StdRng;
+        use rand::{Rng, SeedableRng};
+        // six clusters of uniform noise, four units apart on every axis
+        let mut rng = StdRng::seed_from_u64(3);
+        let mut point = |i: usize| -> f32 { rng.random::<f32>() + (i % 6) as f32 * 4.0 };
+        let (n, dim) = (1200usize, 12usize);
+        let mat = faer::Mat::<f32>::from_fn(n, dim, |i, _| point(i));
+        let labels: Vec<usize> = (0..n).map(|i| (i / 7) % 2).collect();
+        let run = |method: &str| {
+            let params = BbknnParams {
+                knn_params: KnnParams {
+                    knn_method: method.to_string(),
+                    ..KnnParams::default()
+                },
+                ..BbknnParams::from(BbknnParamsSpec::default())
+            };
+            let knn_method = parse_knn_method(method).unwrap();
+            get_batch_balanced_knn(mat.as_ref(), &labels, &knn_method, &params, 42, 0)
+                .unwrap()
+                .0
+        };
+        let truth = run("exhaustive");
+        for method in ["annoy", "hnsw", "nndescent", "pipnn"] {
+            let got = run(method);
+            let hits: usize = got
+                .iter()
+                .zip(&truth)
+                .map(|(g, t)| g.iter().filter(|x| t.contains(x)).count())
+                .sum();
+            let total: usize = truth.iter().map(|t| t.len()).sum();
+            let recall = hits as f32 / total as f32;
+            assert!(recall > 0.9, "{method}: recall {recall:.4}");
+        }
+    }
+
     /// Cell 0's row in a 7 cell CSR: batch 0 (cells 1 to 3) at distances 1 to
     /// 3, batch 1 (cells 4 to 6) at 4 to 6, stored by column index. All other
     /// rows are empty.

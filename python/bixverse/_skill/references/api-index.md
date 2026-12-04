@@ -335,8 +335,8 @@ Palantir pseudotime, PAGA, gene trends and scSLIDE sample trajectories.
 - `PagaRes`: A PAGA graph abstraction.
 - `PalantirRes`: A Palantir run.
 - `SampleDiffusionRes`: Sample coordinates from scSLIDE's landmark densities.
-- `SampleDmParams`: Parameters for `sample_diffusion_map`.
-- `ScSlideParams`: Parameters for `run_scslide`.
+- `SampleDmParams`: Wrapper function for the sample diffusion map parameters
+- `ScSlideParams`: Wrapper function for the scSLIDE parameters
 - `ScSlideRes`: Landmark densities of scSLIDE.
 - `run_gene_trends`: Gene trends over the Palantir pseudotime.
 - `run_paga`: PAGA graph abstraction of the cached kNN graph.
@@ -542,6 +542,8 @@ Parameter bundles for the single cell suite.
 - `PalantirParams`: Wrapper function for Palantir parameters
 - `PcaDefaults`: Helper function to generate default parameters for PCA
 - `PcaParams`: Wrapper for PCA specifically designed for single cells
+- `SampleDmParams`: Wrapper function for the sample diffusion map parameters
+- `ScSlideParams`: Wrapper function for the scSLIDE parameters
 - `ScdblfinderParams`: Wrapper function for scDblFinder doublet detection parameters
 - `ScenicBinariseParams`: Wrapper function for parameters for the SCENIC binarisation
 - `ScenicExtraTreesDefaults`: Default parameters for the SCENIC ExtraTrees regression learner

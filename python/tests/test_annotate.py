@@ -175,6 +175,23 @@ def test_assign_hybrid_composition(sc, scores):
         annotate.assign_sc_type(sc, scores, cluster_col="cell_grp")
 
 
+def test_assign_accepts_a_legacy_uint32_graph(sc, scores):
+    """A 0.4.2 directory caches the connectivities with a `uint32` indptr; the
+    graph must still reach Rust and give the same calls as the `int64` one."""
+    g = sc.cache.connectivities
+    assert g is not None
+    want = annotate.assign_sc_type(sc, scores)
+    legacy = bv.CsrMatrix(g.data, g.indices, g.indptr.astype(np.uint32), g.shape)
+    assert legacy.indptr.dtype == np.int64
+    sc.cache.connectivities = legacy
+    try:
+        got = annotate.assign_sc_type(sc, scores)
+    finally:
+        sc.cache.connectivities = g
+    assert got.assignments.to_list() == want.assignments.to_list()
+    np.testing.assert_array_equal(got.scores, want.scores)
+
+
 def test_invalid_calibration_rejected_in_rust(scores):
     params = to_rust(SctypeCellsParams()) | {"calibration": "quantile"}
     with pytest.raises(ValueError, match="calibration"):

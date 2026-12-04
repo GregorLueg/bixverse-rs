@@ -388,6 +388,16 @@ def test_reserved_embedding_name_is_rejected(exp):
 ###############
 
 
+def test_csr_matrix_rejects_bad_row_pointers():
+    data, idx = np.ones(2, np.float32), np.array([1, 0], np.uint32)
+    with pytest.raises(ValueError, match="never decrease"):
+        bv.CsrMatrix(data, idx, np.array([0, 2, -1, 2], np.int64), (3, 3))
+    with pytest.raises(ValueError, match="start at 0"):
+        bv.CsrMatrix(data, idx, np.array([1, 1, 2], np.int64), (2, 3))
+    legacy = bv.CsrMatrix(data, idx, np.array([0, 1, 2], np.uint32), (2, 3))
+    assert legacy.indptr.dtype == np.int64
+
+
 def test_save_and_load_round_trip(exp):
     path, _ = exp
     sc = bv.io.load_existing(path)

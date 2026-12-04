@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `bixverse-sparse` | the compressed sparse structures (`CompressedSparseData2`) and their byte serialisation (`serialise`) | nothing in the workspace |
 | `bixverse-core` | `core`, `utils`, `ml` (linear algebra, stats, SIMD, k-means, GPs); re-exports `bixverse-sparse` | sparse |
 | `bixverse-methods` | `enrichment`, `graph`, `methods`, `ontology` | core, sparse |
-| `bixverse-sc-data` | the single cell data layer: `store` (the binary format: `chunk`, `quality`, `reader`, `writer`, `v4`, `v5`, `gene_file`, `interval_index`, `in_memory`, `archive`, `merge`, `convert`), `h5` (`h5ad`, `tenx`, `chunked`, `ann_store`, ...), `mtx`, `obs_var`, `sc_traits`, ... | sparse (core with `analysis`) |
+| `bixverse-sc-data` | the single cell data layer: `store` (the binary format: `chunk`, `chunk_index`, `quality`, `reader`, `writer`, `v4`, `v5`, `gene_file`, `interval_index`, `in_memory`, `archive`, `merge`, `convert`), `h5` (`h5ad`, `tenx`, `chunked`, `ann_store`, ...), `mtx`, `obs_var`, `sc_traits`, ... | sparse (core with `analysis`) |
 | `bixverse-sc` | the rest of `single_cell`, flattened (`sc_processing`, `sc_analysis`, ...) | methods (with `dge`), sc-data |
 | `bixverse-gpu` | `linalg`, `methods_gpu` | methods |
 | `bixverse-sc-gpu` | the old `gpu::sc_gpu`, flattened | sc, gpu |

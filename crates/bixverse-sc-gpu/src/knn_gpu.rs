@@ -449,7 +449,7 @@ pub(crate) fn dispatch_knn_query_gpu(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ann_search_rs::{build_exhaustive_index, query_exhaustive_self};
+    use ann_search_rs::{build_exhaustive_index, query_exhaustive_index, query_exhaustive_self};
     use cubecl::wgpu::WgpuDevice;
     use faer::Mat;
 
@@ -587,6 +587,44 @@ mod tests {
         }
     }
 
+    /// The cross-query arms (BBKNN, Symphony on the GPU) against exact CPU
+    /// neighbours: queries are fresh points, so no self to drop, and every
+    /// row must come back `k` long.
+    #[test]
+    fn test_dispatch_knn_query_gpu_cross_recall() {
+        let Some(device) = try_device() else { return };
+
+        let (n_ref, n_query, dim, k) = (2000usize, 300usize, 24usize, 15usize);
+        let all = clustered_data(n_ref + n_query, dim, 10);
+        let reference = Mat::<f32>::from_fn(n_ref, dim, |i, j| all[(i, j)]);
+        let query = Mat::<f32>::from_fn(n_query, dim, |i, j| all[(n_ref + i, j)]);
+        let index = build_exhaustive_index(reference.as_ref(), "euclidean", Verbosity::Quiet);
+        let (want, _) =
+            query_exhaustive_index(query.as_ref(), &index, k, false, Verbosity::Quiet).unwrap();
+
+        for method in ["cagra", "pipnn"] {
+            let params = KnnParamsGpu {
+                knn_method: method.to_string(),
+                ..Default::default()
+            };
+            let (got, _) = dispatch_knn_query_gpu(
+                reference.as_ref(),
+                query.as_ref(),
+                k,
+                &params,
+                device.clone().into(),
+                42,
+                false,
+                false,
+            )
+            .unwrap();
+            assert_eq!(got.len(), n_query, "{method}: wrong row count");
+            assert!(got.iter().all(|r| r.len() == k), "{method}: short rows");
+            let r = recall(&got, &want);
+            assert!(r > 0.9, "{method}: cross-query recall {r:.4}");
+        }
+    }
+
     /// Self must never appear in its own neighbour list, and rows must be
     /// truncated to `k`.
     #[test]
@@ -631,7 +669,7 @@ mod tests {
     /// constant default it returns a recall of 0.10 rather than 1.00, and no
     /// low-`k` test sees that.
     #[test]
-    // Moderate: two index builds at n = 4000, dim = 30, k = 150.
+    // Moderate: three approximate index builds at n = 4000, dim = 30, k = 150.
     fn test_gpu_knn_recall_at_high_k() {
         let Some(device) = try_device() else { return };
 

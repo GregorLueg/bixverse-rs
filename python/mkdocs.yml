@@ -90,6 +90,7 @@ nav:
           - Meta cells: api/metacells.md
           - Trajectories: api/traj.md
           - Cell trees: api/trees.md
+          - Copy number inference: api/cnv.md
           - Gene sets and regulons: api/pathways.md
           - NMF: api/nmf.md
           - Ligand-receptor: api/lr.md

@@ -248,3 +248,39 @@ pub fn cagra_beam(
         params.n_entry_points,
     )
 }
+
+///////////
+// Tests //
+///////////
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The beam scales with the graph degree of the method: `pipnn_r` for
+    /// PiPNN, `graph_k` for CAGRA. A pinned beam wins.
+    #[test]
+    fn test_cagra_beam_scales_with_the_graph_degree() {
+        let cagra = KnnParamsGpu {
+            knn_method: "cagra".into(),
+            graph_k: Some(40),
+            ..KnnParamsGpu::default()
+        };
+        let pipnn = KnnParamsGpu {
+            knn_method: "pipnn".into(),
+            pipnn_r: Some(48),
+            graph_k: Some(40),
+            ..KnnParamsGpu::default()
+        };
+        assert_eq!(cagra_beam(&cagra, 16).0, Some(80));
+        assert_eq!(cagra_beam(&pipnn, 16).0, Some(96));
+        assert_eq!(cagra_beam(&pipnn, 16).1, Some(96 * 3));
+        // k above the degree takes over
+        assert_eq!(cagra_beam(&pipnn, 60).0, Some(120));
+        let pinned = KnnParamsGpu {
+            beam_width: Some(7),
+            ..pipnn
+        };
+        assert_eq!(cagra_beam(&pinned, 16).0, Some(7));
+    }
+}

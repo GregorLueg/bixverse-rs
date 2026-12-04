@@ -53,8 +53,6 @@ row and column per cluster.
 
 from bixverse._core.scslide import (
     SampleDiffusionRes,
-    SampleDmParams,
-    ScSlideParams,
     ScSlideRes,
     run_scslide,
     sample_diffusion_map,
@@ -67,6 +65,7 @@ from bixverse._core.traj import (
     run_paga,
     run_palantir,
 )
+from bixverse.params import SampleDmParams, ScSlideParams
 
 __all__ = [
     "GeneTrendsRes",

@@ -37,7 +37,7 @@ const MAX_R_COUNT: f64 = 9_007_199_254_740_992.0;
 /// Largest index R's own sparse matrices can hold.
 ///
 /// `dgCMatrix` stores `i` and `p` as INTSXP, so R cannot represent a pointer at
-/// or above `2^31 - 1` whatever this crate's `u32` buffers manage. Truncating
+/// or above `2^31 - 1` whatever this crate's `u32` / `u64` buffers manage. Truncating
 /// silently hands R negative column pointers, so the writer refuses instead.
 const MAX_R_SPARSE_INDEX: u32 = i32::MAX as u32;
 

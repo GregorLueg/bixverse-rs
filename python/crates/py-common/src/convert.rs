@@ -232,14 +232,19 @@ pub fn csr_from_parts<T: BixverseNumeric>(
             "data, indices, indptr and shape do not describe one CSR matrix",
         ));
     }
-    Ok(CompressedSparseData2::from_parts(
+    let csr = CompressedSparseData2::from_parts(
         data.iter().map(|&x| cast(x)).collect(),
         indices.to_vec(),
         indptr,
         Some(data.to_vec()),
         CompressedSparseFormat::Csr,
         shape,
-    ))
+    );
+    // monotone offsets and in-range columns, so a bad matrix is a ValueError
+    // here rather than a slice panic deep in a kernel
+    csr.validate()
+        .map_err(|e| PyValueError::new_err(format!("invalid CSR matrix: {e}")))?;
+    Ok(csr)
 }
 
 /// Row pointers from NumPy `int64`, the scipy and anndata dtype

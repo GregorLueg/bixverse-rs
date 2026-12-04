@@ -5,11 +5,13 @@
 //! left singular vectors: how much it sticks out of the span of the others.
 //! Large data takes the randomised route of Clarkson and Woodruff (CountSketch,
 //! QR of the sketch, a sparse Johnson-Lindenstrauss projection); small data
-//! takes the exact Gram eigenproblem. Scores run over the full feature space,
-//! not a rank-k subspace, so outliers and doublets score high: clean first.
+//! takes the exact Gram eigenproblem. The sketch route scores over the full
+//! feature space, the exact route over the top 50 singular directions (as
+//! Seurat does); either way outliers and doublets score high: clean first.
 
+use faer::linalg::matmul::matmul;
 use faer::linalg::triangular_solve::solve_upper_triangular_in_place;
-use faer::{Mat, MatRef};
+use faer::{Accum, Mat, MatRef};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
@@ -33,6 +35,10 @@ const LEVERAGE_SKETCH_FEATURE_RATIO: f64 = 1.1;
 /// Cell count, as a multiple of the sketch size, below which the exact route
 /// runs. Same threshold as Seurat.
 const LEVERAGE_EXACT_CELL_RATIO: f64 = 1.5;
+
+/// Cells densified per block when the exact route builds `X' X` by GEMM.
+/// Bounds the dense block at this many rows times the feature count. Not tuned.
+const LEVERAGE_GRAM_BLOCK: usize = 1024;
 
 /// Relative eigenvalue below which a direction of the Gram counts as null
 /// space in the exact route.
@@ -195,6 +201,8 @@ where
 ///
 /// Eigendecomposition of the `p x p` Gram `X' X = V S^2 V'`, then
 /// `U = X V S^-1` row by row. The SVD is uncentred, as Seurat's `irlba` call.
+/// The Gram is accumulated one dense block of cells at a time with a parallel
+/// GEMM, so only one `p x p` matrix exists.
 ///
 /// ### Params
 ///
@@ -208,30 +216,29 @@ fn exact_leverage<T>(x: &CompressedSparseData2<T>, n_dims: usize) -> Result<Vec<
 where
     T: BixverseFloat + BixverseNumeric,
 {
-    let p = x.shape.1;
-    let gram = (0..x.shape.0)
-        .into_par_iter()
-        .fold(
-            || vec![0.0f64; p * p],
-            |mut acc, i| {
-                let (s, e) = (x.indptr[i] as usize, x.indptr[i + 1] as usize);
-                for a in s..e {
-                    let (ja, va) = (x.indices[a] as usize, x.data[a].to_f64().unwrap());
-                    for b in s..e {
-                        acc[ja * p + x.indices[b] as usize] += va * x.data[b].to_f64().unwrap();
-                    }
-                }
-                acc
-            },
-        )
-        .reduce(
-            || vec![0.0f64; p * p],
-            |mut a, b| {
-                a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
-                a
-            },
+    let (n, p) = x.shape;
+    let mut gram = Mat::<f64>::zeros(p, p);
+    let mut block = Mat::<f64>::zeros(LEVERAGE_GRAM_BLOCK.min(n), p);
+    for start in (0..n).step_by(LEVERAGE_GRAM_BLOCK) {
+        let rows = LEVERAGE_GRAM_BLOCK.min(n - start);
+        block.fill(0.0);
+        for r in 0..rows {
+            let i = start + r;
+            for k in x.indptr[i] as usize..x.indptr[i + 1] as usize {
+                block[(r, x.indices[k] as usize)] = x.data[k].to_f64().expect("float to f64");
+            }
+        }
+        let b = block.as_ref().subrows(0, rows);
+        matmul(
+            gram.as_mut(),
+            Accum::Add,
+            b.transpose(),
+            b,
+            1.0,
+            faer_parallelism(),
         );
-    let eig = MatRef::from_row_major_slice(&gram, p, p)
+    }
+    let eig = gram
         .self_adjoint_eigen(faer::Side::Lower)
         .map_err(|_| CoreErrors::FaerEigenError)?;
     let (vals, vecs) = (eig.S(), eig.U());

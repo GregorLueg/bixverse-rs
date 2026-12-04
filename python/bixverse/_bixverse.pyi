@@ -640,7 +640,7 @@ def scslide(
     pca: np.ndarray,
     params: dict[str, object],
     seed: int = 42,
-    verbose: bool = True,
+    verbose: int = 1,
 ) -> dict[str, Any]: ...
 def scslide_landmark_counts(
     emb_one: np.ndarray,

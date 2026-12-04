@@ -141,7 +141,7 @@ pub fn harmony_v2<'py>(
 ///
 /// `(indices, distances, data, cols, indptr)`: the `(n_cells, k)` `uint32`
 /// and `float32` kNN, then the symmetric graph CSR, rows sorted, as
-/// `float32`, `uint32`, `uint32`.
+/// `float32`, `uint32`, `int64`.
 #[pyfunction]
 #[pyo3(signature = (embd, batch_labels, params, k, seed = 42, verbose = 1))]
 pub fn bbknn_graph<'py>(

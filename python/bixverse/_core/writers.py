@@ -153,7 +153,7 @@ def _permute_square(m: CsrMatrix, order: np.ndarray) -> CsrMatrix:
     rows = inverse[np.repeat(np.arange(n), counts)]
     cols = inverse[m.indices.astype(np.int64)]
     perm = np.lexsort((cols, rows))
-    indptr = np.zeros(n + 1, dtype=np.uint32)
+    indptr = np.zeros(n + 1, dtype=np.int64)
     np.cumsum(np.bincount(rows, minlength=n), out=indptr[1:])
     return CsrMatrix(
         m.data[perm],
@@ -239,6 +239,12 @@ def _export_cache(
     g = c.connectivities
     if g is not None and _fresh(sc, "connectivities", g.shape[0], n_cells):
         g = _permute_square(g, order)
+        # the h5ad obsp writer holds the graph as a u32-indexed sprs matrix
+        if g.indptr[-1] > np.iinfo(np.uint32).max:
+            raise ValueError(
+                f"The graph has {g.indptr[-1]} edges, more than the h5ad obsp "
+                "export can address (2^32 - 1)."
+            )
         obsp["connectivities"] = (g.data, g.indices, g.indptr.astype(np.uint32))
         uns["neighbors"] = {"connectivities_key": "connectivities"}
 

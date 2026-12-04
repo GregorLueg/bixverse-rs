@@ -177,7 +177,7 @@ pub fn knn_metrics<'py>(
 /// ### Returns
 ///
 /// `(data, indices, indptr)` of the symmetric CSR, rows sorted: `float32`,
-/// `uint32`, `uint32`.
+/// `uint32`, `int64`.
 #[pyfunction]
 #[pyo3(signature = (indices, distances, params, verbose = 1))]
 pub fn knn_graph<'py>(

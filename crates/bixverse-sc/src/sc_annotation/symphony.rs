@@ -1383,6 +1383,42 @@ mod tests {
         }
     }
 
+    /// Every approximate arm of the reference-query search against
+    /// exhaustive on fresh query points.
+    #[test]
+    fn test_generate_knn_cross_methods_match_exhaustive() {
+        use rand::rngs::StdRng;
+        use rand::{Rng, SeedableRng};
+        // six clusters of uniform noise, four units apart on every axis
+        let mut rng = StdRng::seed_from_u64(3);
+        let mut point = |i: usize| -> f32 { rng.random::<f32>() + (i % 6) as f32 * 4.0 };
+        let (n_ref, n_query, dim, k) = (1200usize, 200usize, 12usize, 10usize);
+        let reference = Mat::<f32>::from_fn(n_ref, dim, |i, _| point(i));
+        let query = Mat::<f32>::from_fn(n_query, dim, |i, _| point(i));
+        let run = |method: &str| {
+            let params = KnnParams {
+                knn_method: method.to_string(),
+                k,
+                ..KnnParams::default()
+            };
+            generate_knn_cross_with_dist(reference.as_ref(), query.as_ref(), &params, 42, false)
+                .unwrap()
+                .0
+        };
+        let truth = run("exhaustive");
+        for method in ["annoy", "hnsw", "ivf", "nndescent", "pipnn"] {
+            let got = run(method);
+            assert!(got.iter().all(|r| r.len() == k), "{method}: short rows");
+            let hits: usize = got
+                .iter()
+                .zip(&truth)
+                .map(|(g, t)| g.iter().filter(|x| t.contains(x)).count())
+                .sum();
+            let recall = hits as f32 / (n_query * k) as f32;
+            assert!(recall > 0.9, "{method}: recall {recall:.4}");
+        }
+    }
+
     #[test]
     fn test_knn_majority_vote_ties_go_to_lowest_label() {
         // Query 0: labels 2 and 1 tie at two votes each; query 1: clear win.

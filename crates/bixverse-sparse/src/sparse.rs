@@ -781,6 +781,14 @@ where
             });
         }
 
+        if self.indptr[0] != 0 {
+            return Err(SparseErrors::SparseIndptrInvalid {
+                detail: "first offset must be 0",
+                expected: 0,
+                got: self.indptr[0] as usize,
+            });
+        }
+
         if !self.indptr.windows(2).all(|w| w[0] <= w[1]) {
             return Err(SparseErrors::SparseIndptrInvalid {
                 detail: "offsets must be non-decreasing",
@@ -2518,6 +2526,20 @@ mod tests {
         assert!(matches!(
             m.validate(),
             Err(SparseErrors::SparseIndptrInvalid { .. })
+        ));
+    }
+
+    #[test]
+    fn test_validate_rejects_a_nonzero_first_offset() {
+        let mut m = validatable_csr();
+        m.indptr[0] = 1;
+
+        assert!(matches!(
+            m.validate(),
+            Err(SparseErrors::SparseIndptrInvalid {
+                detail: "first offset must be 0",
+                ..
+            })
         ));
     }
 

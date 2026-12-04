@@ -20,7 +20,9 @@ use crate::traits::BixverseNumeric;
 
 /// Version of the byte layout. Bump whenever a change to a serialised struct
 /// (reordering, removing or retyping a field) stops older blobs decoding.
-/// Nothing checks this automatically.
+/// Widening an unsigned integer field does not: the varint config writes a
+/// value to the same bytes whatever its type. Nothing checks this
+/// automatically.
 pub const SERIALISE_FORMAT_VERSION: u32 = 1;
 
 /// Magic bytes of a serialised [`CompressedSparseData2`].
@@ -280,19 +282,32 @@ mod tests {
             shape: (usize, usize),
         }
 
-        let csr = small_csr();
-        let legacy = CsrU32Indptr {
-            data: csr.data.clone(),
-            indices: csr.indices.clone(),
-            indptr: csr.indptr.iter().map(|&p| p as u32).collect(),
-            cs_type: csr.cs_type,
-            data_2: csr.data_2.clone(),
-            shape: csr.shape,
-        };
-        let bytes = encode_with_header(CSR_MAGIC, [4, 8], &legacy).unwrap();
-        assert_eq!(bytes, csr.to_bytes().unwrap());
+        // offsets below 251 take one byte; 40,000 and 80,000 take the u16 and
+        // u32 varint tags, which every pre-0.14 blob with that many values has
+        let n_cols = 40_000;
+        let wide = CompressedSparseData2::<f32, f64>::new_csr(
+            &vec![1.0; 2 * n_cols],
+            &(0..2 * n_cols)
+                .map(|j| (j % n_cols) as u32)
+                .collect::<Vec<_>>(),
+            &[0, n_cols as u64, 2 * n_cols as u64],
+            None,
+            (2, n_cols),
+        );
+        for csr in [small_csr(), wide] {
+            let legacy = CsrU32Indptr {
+                data: csr.data.clone(),
+                indices: csr.indices.clone(),
+                indptr: csr.indptr.iter().map(|&p| p as u32).collect(),
+                cs_type: csr.cs_type,
+                data_2: csr.data_2.clone(),
+                shape: csr.shape,
+            };
+            let bytes = encode_with_header(CSR_MAGIC, [4, 8], &legacy).unwrap();
+            assert_eq!(bytes, csr.to_bytes().unwrap());
 
-        let back = CompressedSparseData2::<f32, f64>::from_bytes(&bytes).unwrap();
-        assert_eq!(back.indptr, csr.indptr);
+            let back = CompressedSparseData2::<f32, f64>::from_bytes(&bytes).unwrap();
+            assert_eq!(back.indptr, csr.indptr);
+        }
     }
 }

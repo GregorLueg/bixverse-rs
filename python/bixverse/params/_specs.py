@@ -2798,6 +2798,113 @@ class PcaParams:
 
 @beartype(conf=_CONF)
 @dataclass(frozen=True, kw_only=True, slots=True)
+class SampleDmParams:
+    """Wrapper function for the sample diffusion map parameters
+
+    Parameters for `sample_diffusion_map()`.
+
+    Attributes:
+        n_dcs: Diffusion components. Must stay below the number of samples
+            minus one.
+        k: Neighbours per sample in the kernel; the `k`-th sets the adaptive
+            bandwidth. Must stay below the number of samples.
+        t: Diffusion time; components are scaled by `lambda^t`.
+        alpha_norm: Density normalisation exponent, 1 for Laplace-Beltrami.
+        scale_max: Upper clip of the per-landmark z-scores the diffusion map
+            runs on (Seurat's `scale.max`).
+    """
+
+    n_dcs: int = 10
+    k: int = 10
+    t: int = 1
+    alpha_norm: float = 1.0
+    scale_max: float = 10.0
+
+    def __post_init__(self) -> None:
+        check_range("n_dcs", self.n_dcs, 1, None, False, True)
+        check_range("k", self.k, 1, None, False, True)
+        check_range("t", self.t, 1, None, False, True)
+        check_range("alpha_norm", self.alpha_norm, 0, 1, False, False)
+        check_range("scale_max", self.scale_max, 0, None, True, True)
+
+
+@beartype(conf=_CONF)
+@dataclass(frozen=True, kw_only=True, slots=True)
+class ScSlideParams:
+    """Wrapper function for the scSLIDE parameters
+
+    Parameters for `run_scslide()`. Defaults follow Seurat's
+    `PrepareSampleObject`, except `n_comp`, which takes the vignette's 20.
+
+    Attributes:
+        n_cells_per_donor: Training sketch, cells drawn uniformly per sample.
+        n_landmarks: Landmark cells drawn from the sketch by leverage score.
+        n_comp: PLS components.
+        add_cor_genes: Add the genes most correlated with the phenotype per
+            cell type to the HVGs (Seurat's `QuickCorTest`).
+        cor_top_prop: Share of the eligible genes kept per cell type and
+            phenotype column.
+        cor_min_pct: A gene is eligible in a cell type when it is non-zero in
+            this share of its cells.
+        cor_min_cells: Cell types with fewer training cells are skipped.
+        scale_max: Upper clip of the z-scores, in the PLS fit and in the
+            projection of every cell.
+        n_folds: Sample folds for cross-fitting the PLS. `1` fits once on all
+            samples, as the reference does; above 1 every sample is embedded
+            by a model, gene selection included, that never saw it.
+        wnn_k: Landmark neighbours the WNN keeps per cell. At most `knn_range`.
+        knn_range: Landmark candidates per cell and modality.
+        sigma_k: Self kNN size, self included, for the WNN bandwidths.
+        modality_weights: Fixed weights of the PCA and the PLS.
+        k_count: Landmarks each cell is counted against. At most `wnn_k` and
+            `n_landmarks`.
+        leverage_n_sketch: CountSketch rows of the leverage scores.
+        leverage_eps: Johnson-Lindenstrauss distortion of the leverage scores.
+        knn_method: Index of the two self kNN searches.
+    """
+
+    n_cells_per_donor: int = 1000
+    n_landmarks: int = 2000
+    n_comp: int = 20
+    add_cor_genes: bool = True
+    cor_top_prop: float = 0.01
+    cor_min_pct: float = 0.1
+    cor_min_cells: int = 100
+    scale_max: float = 10.0
+    n_folds: int = 1
+    wnn_k: int = 20
+    knn_range: int = 200
+    sigma_k: int = 20
+    modality_weights: tuple[float, float] = (0.5, 0.5)
+    k_count: int = 5
+    leverage_n_sketch: int = 5000
+    leverage_eps: float = 0.5
+    knn_method: Literal[
+        "kmknn", "hnsw", "annoy", "nndescent", "pipnn", "ivf", "exhaustive"
+    ] = "kmknn"
+
+    def __post_init__(self) -> None:
+        check_range("n_cells_per_donor", self.n_cells_per_donor, 1, None, False, True)
+        check_range("n_landmarks", self.n_landmarks, 2, None, False, True)
+        check_range("n_comp", self.n_comp, 1, None, False, True)
+        check_range("cor_top_prop", self.cor_top_prop, 0, 1, True, False)
+        check_range("cor_min_pct", self.cor_min_pct, 0, 1, False, False)
+        check_range("cor_min_cells", self.cor_min_cells, 2, None, False, True)
+        check_range("scale_max", self.scale_max, 0, None, True, True)
+        check_range("n_folds", self.n_folds, 1, None, False, True)
+        check_range("knn_range", self.knn_range, 1, None, False, True)
+        check_range("wnn_k", self.wnn_k, 1, self.knn_range, False, False)
+        check_range("sigma_k", self.sigma_k, 2, None, False, True)
+        check_range("modality_weights", self.modality_weights, 0, None, False, True)
+        check_range(
+            "k_count", self.k_count, 1, min(self.wnn_k, self.n_landmarks), False, False
+        )
+        check_range("leverage_n_sketch", self.leverage_n_sketch, 2, None, False, True)
+        check_range("leverage_eps", self.leverage_eps, 0, 1, True, False)
+
+
+@beartype(conf=_CONF)
+@dataclass(frozen=True, kw_only=True, slots=True)
 class SctransformParams:
     """Wrapper function for scTransform (v2) parameters
 
@@ -4090,6 +4197,8 @@ __all__ = [
     "PalantirParams",
     "PcaDefaults",
     "PcaParams",
+    "SampleDmParams",
+    "ScSlideParams",
     "ScdblfinderParams",
     "ScenicBinariseParams",
     "ScenicExtraTreesDefaults",

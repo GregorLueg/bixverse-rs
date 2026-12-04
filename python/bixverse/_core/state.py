@@ -240,7 +240,9 @@ class CsrMatrix:
     Attributes:
         data: `float32` values.
         indices: `uint32` column indices.
-        indptr: `int64` (or `uint32` / `uint64`) row pointers of length `shape[0] + 1`.
+        indptr: `int64` row pointers of length `shape[0] + 1`. `uint32` and
+            `uint64` are accepted and stored as `int64`, the dtype the
+            bindings take.
         shape: `(n_rows, n_cols)`.
     """
 
@@ -257,15 +259,23 @@ class CsrMatrix:
 
         Raises:
             TypeError: On a wrong dtype.
-            ValueError: On inconsistent lengths.
+            ValueError: On inconsistent lengths or row pointers that do not
+                start at 0 or decrease.
         """
         _check_array(self.data, "data", dtypes=(np.float32,), ndim=1)
         _check_array(self.indices, "indices", dtypes=(np.uint32,), ndim=1)
         _check_array(
             self.indptr, "indptr", dtypes=(np.int64, np.uint32, np.uint64), ndim=1
         )
+        # every binding takes int64 row pointers; a legacy uint32 cache (0.4.2)
+        # or a user-built matrix would otherwise fail at the Rust boundary
+        object.__setattr__(
+            self, "indptr", np.ascontiguousarray(self.indptr, dtype=np.int64)
+        )
         if len(self.indptr) != self.shape[0] + 1:
             raise ValueError("indptr must have shape[0] + 1 entries")
+        if self.indptr[0] != 0 or np.any(np.diff(self.indptr) < 0):
+            raise ValueError("indptr must start at 0 and never decrease")
         if not len(self.data) == len(self.indices) == int(self.indptr[-1]):
             raise ValueError("data, indices and indptr[-1] must agree")
 

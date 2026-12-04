@@ -200,7 +200,7 @@ impl CellChunkIndex {
     ///
     /// The absolute byte range, or [`ScDataErrors::ChunkIndexNotFound`].
     pub fn chunk_range(&self, chunk: usize) -> Result<Range<u64>, ScDataErrors> {
-        if chunk + 1 >= self.offsets.len() {
+        if chunk >= self.offsets.len().saturating_sub(1) {
             return Err(ScDataErrors::ChunkIndexNotFound(chunk));
         }
         Ok(self.offsets[chunk]..self.offsets[chunk + 1])
@@ -643,15 +643,119 @@ mod tests {
         let err = index.decode_cells::<u32>(&[], &[], &DataLayerReturn::Raw);
         assert!(matches!(err, Err(ScDataErrors::ReaderModeMismatch { .. })));
 
+        // flip a byte in the middle of the stored payload: the tail of the
+        // range may be alignment padding the checksum does not cover
         let r = index.chunk_range(0).unwrap();
-        file[r.end as usize - 1] ^= 0xff;
+        let stored = u64::from_le_bytes(file[r.start as usize..][..8].try_into().unwrap());
+        file[r.start as usize + 8 + stored as usize / 2] ^= 0xff;
         let chunk = &file[r.start as usize..r.end as usize];
         let err = index.decode_genes::<u32>(&[0], &[chunk], None, &DataLayerReturn::Raw);
         assert!(matches!(err, Err(ScDataErrors::V4ChunkCorrupt(_))));
-        assert!(matches!(
-            index.chunk_range(N_GENES),
-            Err(ScDataErrors::ChunkIndexNotFound(_))
-        ));
+        for bad in [N_GENES, usize::MAX] {
+            assert!(matches!(
+                index.chunk_range(bad),
+                Err(ScDataErrors::ChunkIndexNotFound(_))
+            ));
+        }
+    }
+
+    /// Decode every gene of a gene store through the index and compare with
+    /// the reader, for each layer request; a request the store cannot serve
+    /// must fail on both.
+    ///
+    /// ### Params
+    ///
+    /// * `gene_path` - The gene store
+    fn assert_gene_decode_matches_reader(gene_path: &str) {
+        let file = std::fs::read(gene_path).unwrap();
+        let index = index_of(&file, gene_path);
+        let reader = ParallelSparseReader::new(gene_path).unwrap();
+        let genes: Vec<usize> = (0..N_GENES).rev().collect();
+        let chunks = gene_chunks(&index, &file, &genes);
+        for layer in [DataLayerReturn::Raw, DataLayerReturn::BothLayers] {
+            let got = index.decode_genes::<u32>(&genes, &chunks, None, &layer);
+            let want = reader.read_genes_sparse::<u32>(&genes, None, &layer);
+            match (got, want) {
+                (Ok(got), Ok(want)) => {
+                    assert_eq!(got.indptr, want.indptr);
+                    assert_eq!(got.indices, want.indices);
+                    assert_eq!(got.data, want.data);
+                    assert_eq!(got.data_2, want.data_2);
+                }
+                (Err(_), Err(_)) => {}
+                (got, want) => panic!(
+                    "index and reader disagree on {layer:?}: {:?} vs {:?}",
+                    got.err(),
+                    want.err()
+                ),
+            }
+        }
+    }
+
+    /// A cell store whose norm is always derived (no verbatim chunk), so its
+    /// norm kind can be anything, with its gene store next to it.
+    ///
+    /// ### Params
+    ///
+    /// * `norm` - Norm kind of the store
+    ///
+    /// ### Returns
+    ///
+    /// The temp dir guard, the cell store and the gene store paths.
+    fn write_derived_store(norm: NormKind) -> (tempfile::TempDir, String, String) {
+        let (dir, paths) = scratch(1);
+        let target = if norm == NormKind::None { 0.0 } else { TARGET };
+        let kind = if norm == NormKind::None {
+            crate::store::v5::FeatureKind::Snp
+        } else {
+            crate::store::v5::FeatureKind::Gene
+        };
+        let mut w = CellGeneSparseWriter::new(&paths[0], true, N_CELLS, N_GENES, target)
+            .unwrap()
+            .with_kinds(kind, norm)
+            .unwrap();
+        for c in 0..N_CELLS {
+            let (a, b) = ((c % N_GENES) as u32, ((c + 3) % N_GENES) as u32);
+            let (genes, counts) = if a < b {
+                ([a, b], [1u32, c as u32 + 1])
+            } else {
+                ([b, a], [c as u32 + 1, 1])
+            };
+            w.write_cell_layers(c, &genes, &[&counts], true).unwrap();
+        }
+        w.finalise().unwrap();
+        let gene_path = write_gene_store(&paths[0]);
+        (dir, paths[0].clone(), gene_path)
+    }
+
+    #[test]
+    fn test_chunk_index_decode_tf_idf_gene_store() {
+        let (_dir, path, gene_path) = write_derived_store(NormKind::LogCpm);
+        let idf =
+            crate::store::v5::tf_idf_weights(&ParallelSparseReader::new(&gene_path).unwrap(), None)
+                .unwrap();
+        crate::store::v5::set_tf_idf(&[&path, &gene_path], &idf, 1e4).unwrap();
+        assert_eq!(
+            ParallelSparseReader::new(&gene_path).unwrap().norm_kind(),
+            NormKind::TfIdf
+        );
+        assert_gene_decode_matches_reader(&gene_path);
+    }
+
+    #[test]
+    fn test_chunk_index_decode_gene_store_without_norm() {
+        let (_dir, _path, gene_path) = write_derived_store(NormKind::None);
+        let file = std::fs::read(&gene_path).unwrap();
+        let index = index_of(&file, &gene_path);
+        let genes: Vec<usize> = (0..N_GENES).collect();
+        let chunks = gene_chunks(&index, &file, &genes);
+        assert!(
+            index
+                .decode_genes::<u32>(&genes, &chunks, None, &DataLayerReturn::BothLayers)
+                .is_err(),
+            "a store without a norm cannot serve one"
+        );
+        assert_gene_decode_matches_reader(&gene_path);
     }
 
     #[test]

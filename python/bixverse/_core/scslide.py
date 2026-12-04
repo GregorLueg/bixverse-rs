@@ -12,14 +12,14 @@ turns the landmark x sample counts into sample coordinates.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
 
 import numpy as np
 import polars as pl
-from beartype import BeartypeConf, beartype
+from beartype import beartype
 
 from bixverse import _bixverse
 from bixverse._core.graph import _embedding, _first_dims
@@ -28,113 +28,9 @@ from bixverse._core.pp import _factor_codes, _obs_aligned
 from bixverse._core.repr import compact_repr
 from bixverse._core.subset import ScOrScSubset
 from bixverse._validate import Verbose
-from bixverse.params import to_rust
-from bixverse.params._checks import check_range
-
-_CONF = BeartypeConf(is_pep484_tower=True)
+from bixverse.params import SampleDmParams, ScSlideParams, to_rust
 
 logger = logging.getLogger(__name__)
-
-
-##########
-# Params #
-##########
-
-
-@beartype(conf=_CONF)
-@dataclass(frozen=True, kw_only=True, slots=True)
-class ScSlideParams:
-    """Parameters for `run_scslide`.
-
-    Defaults follow Seurat's `PrepareSampleObject`, except `n_comp`, which
-    takes the vignette's 20.
-
-    Attributes:
-        n_cells_per_donor: Training sketch, cells drawn uniformly per sample.
-        n_landmarks: Landmark cells drawn from the sketch by leverage score.
-        n_comp: PLS components.
-        add_cor_genes: Add the genes most correlated with the phenotype per
-            cell type to the HVGs (Seurat's `QuickCorTest`).
-        cor_top_prop: Share of the eligible genes kept per cell type and
-            phenotype column.
-        cor_min_pct: A gene is eligible in a cell type when it is non-zero in
-            this share of its cells.
-        cor_min_cells: Cell types with fewer training cells are skipped.
-        scale_max: Upper clip of the scaled training data.
-        n_folds: Sample folds for cross-fitting the PLS. `1` fits once on all
-            samples, as the reference does; above 1 every sample is embedded
-            by a model, gene selection included, that never saw it.
-        wnn_k: Landmark neighbours the WNN keeps per cell.
-        knn_range: Landmark candidates per cell and modality.
-        sigma_k: Self kNN size, self included, for the WNN bandwidths.
-        modality_weights: Fixed weights of the PCA and the PLS.
-        k_count: Landmarks each cell is counted against.
-        leverage_n_sketch: CountSketch rows of the leverage scores.
-        leverage_eps: Johnson-Lindenstrauss distortion of the leverage scores.
-        knn_method: Index of the two self kNN searches.
-    """
-
-    n_cells_per_donor: int = 1000
-    n_landmarks: int = 2000
-    n_comp: int = 20
-    add_cor_genes: bool = True
-    cor_top_prop: float = 0.01
-    cor_min_pct: float = 0.1
-    cor_min_cells: int = 100
-    scale_max: float = 10.0
-    n_folds: int = 1
-    wnn_k: int = 20
-    knn_range: int = 200
-    sigma_k: int = 20
-    modality_weights: tuple[float, float] = (0.5, 0.5)
-    k_count: int = 5
-    leverage_n_sketch: int = 5000
-    leverage_eps: float = 0.5
-    knn_method: Literal["kmknn", "exhaustive", "annoy", "hnsw", "ivf", "nndescent"] = (
-        "kmknn"
-    )
-
-    def __post_init__(self) -> None:
-        check_range("n_cells_per_donor", self.n_cells_per_donor, 1, None, False, True)
-        check_range("n_landmarks", self.n_landmarks, 2, None, False, True)
-        check_range("n_comp", self.n_comp, 1, None, False, True)
-        check_range("cor_top_prop", self.cor_top_prop, 0, 1, True, False)
-        check_range("cor_min_pct", self.cor_min_pct, 0, 1, False, False)
-        check_range("cor_min_cells", self.cor_min_cells, 2, None, False, True)
-        check_range("scale_max", self.scale_max, 0, None, True, True)
-        check_range("n_folds", self.n_folds, 1, None, False, True)
-        check_range("wnn_k", self.wnn_k, 1, None, False, True)
-        check_range("knn_range", self.knn_range, 1, None, False, True)
-        check_range("sigma_k", self.sigma_k, 2, None, False, True)
-        check_range("modality_weights", self.modality_weights, 0, None, False, True)
-        check_range("k_count", self.k_count, 1, self.wnn_k, False, False)
-        check_range("leverage_n_sketch", self.leverage_n_sketch, 2, None, False, True)
-        check_range("leverage_eps", self.leverage_eps, 0, 1, True, False)
-
-
-@beartype(conf=_CONF)
-@dataclass(frozen=True, kw_only=True, slots=True)
-class SampleDmParams:
-    """Parameters for `sample_diffusion_map`.
-
-    Attributes:
-        n_dcs: Diffusion components.
-        k: Neighbours per sample in the kernel; the `k`-th sets the adaptive
-            bandwidth. Must stay below the number of samples.
-        t: Diffusion time; components are scaled by `lambda^t`.
-        alpha_norm: Density normalisation exponent, 1 for Laplace-Beltrami.
-    """
-
-    n_dcs: int = 10
-    k: int = 10
-    t: int = 1
-    alpha_norm: float = 1.0
-
-    def __post_init__(self) -> None:
-        check_range("n_dcs", self.n_dcs, 1, None, False, True)
-        check_range("k", self.k, 1, None, False, True)
-        check_range("t", self.t, 1, None, False, True)
-        check_range("alpha_norm", self.alpha_norm, 0, 1, False, False)
 
 
 ###########
@@ -197,7 +93,7 @@ class SampleDiffusionRes:
     Attributes:
         dcs: `sample`, the phenotype columns and `DC_1` ... `DC_n`.
         residuals: `(n_landmarks, n_samples)` chi-squared residuals of the
-            counts, before centring.
+            counts, before scaling.
         params: The parameters.
     """
 
@@ -336,7 +232,7 @@ def run_scslide(
         embd,
         to_rust(params),
         seed,
-        bool(verbose),
+        int(verbose),
     )
 
     cell_ids = sc.cell_ids(sc.cells_to_keep)
@@ -372,21 +268,24 @@ def sample_diffusion_map(
     """Sample coordinates from the landmark densities, scSLIDE's second half.
 
     Chi-squared residuals of the landmark x sample counts (correspondence
-    analysis without the SVD), centred per landmark, then a diffusion map over
-    the samples with cosine distance. Seurat runs destiny on `1 - Pearson`
-    instead, so components agree with it up to sign and scale, not exactly.
+    analysis without the SVD), scaled per landmark as Seurat's `ScaleData`
+    does (centred, unit variance, clipped at `scale_max`, constant landmarks
+    dropped), then a diffusion map over the samples with cosine distance.
+    Seurat runs destiny on `1 - Pearson` instead, so components agree with it
+    up to sign and scale, not exactly.
 
     Args:
         res: The `run_scslide` result.
         dm_params: The parameters. `None` uses the defaults; `k` is lowered to
-            the number of samples minus two when it does not fit.
+            the number of samples minus one and `n_dcs` to the number of
+            samples minus two when they do not fit, with a warning.
         seed: Seed of the eigensolver.
 
     Returns:
         The `SampleDiffusionRes`.
 
     Raises:
-        ValueError: With too few samples for the requested components.
+        ValueError: With fewer than three samples.
 
     References:
         Coifman & Lafon, Appl Comput Harmon Anal, 2006; Jiang, et al., Cell,
@@ -399,14 +298,22 @@ def sample_diffusion_map(
     """
     params = dm_params or SampleDmParams()
     n_samples = len(res.samples)
-    if params.k >= n_samples - 1:
-        k = max(n_samples - 2, 1)
+    if n_samples < 3:
+        raise ValueError(
+            f"A diffusion map needs three or more samples, got {n_samples}."
+        )
+    # Rust needs k < n_samples and n_dcs + 1 < n_samples
+    k, n_dcs = min(params.k, n_samples - 1), min(params.n_dcs, n_samples - 2)
+    if (k, n_dcs) != (params.k, params.n_dcs):
         logger.warning(
-            "k = %i does not fit %i samples; using %i.", params.k, n_samples, k
+            "k = %i and n_dcs = %i do not fit %i samples; using %i and %i.",
+            params.k,
+            params.n_dcs,
+            n_samples,
+            k,
+            n_dcs,
         )
-        params = SampleDmParams(
-            n_dcs=params.n_dcs, k=k, t=params.t, alpha_norm=params.alpha_norm
-        )
+        params = dataclasses.replace(params, k=k, n_dcs=n_dcs)
     out = _bixverse.scslide_diffusion_map(
         np.ascontiguousarray(res.counts, dtype=np.float64), to_rust(params), seed
     )

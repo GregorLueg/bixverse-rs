@@ -3,24 +3,28 @@
 ## 0.14.0
 
 scSLIDE sample trajectories, the PiPNN kNN index and copy number inference
-over the store (cnv-sc-rs 0.2.0). ann-search-rs 0.14.0,
-manifolds-rs 0.11.0 and bonsai-rs 0.5.0. Results can differ at the same seed
-for NN-Descent cross-queries (BBKNN, Symphony, fastMNN) and the Bonsai start
-tree above 4,096 cells. Everything else is unchanged, including the
-`"nndescent"` self-kNN.
+over the store (cnv-sc-rs 0.2.0). ann-search-rs 0.14.0, manifolds-rs 0.11.0
+and bonsai-rs 0.5.0. Results can differ at the same seed for NN-Descent
+cross-queries (BBKNN, Symphony, fastMNN, Seurat anchors), `"cagra"` on wgpu
+and MLX, and the Bonsai start tree above 4,096 cells. Everything else is
+unchanged, including the `"nndescent"` self-kNN.
 
 ### Breaking
 
-- `ScErrors` gains a `ManifoldsRsError` variant, and `CnvRsError` with the
-  `cnv` feature.
-- `CompressedSparseData2::indptr` is `Vec<u64>` instead of `Vec<u32>`, so
-  matrices past `u32::MAX` stored values no longer overflow. Serialised blobs
-  from earlier versions still decode. GPU and MLX paths narrow with the new
-  `indptr_to_u32`, which errors (`IndptrExceedsU32`) past that limit. Requires
-  edge-rs 0.5.0.
+- `ScErrors` gains `ManifoldsRsError` (feature `multi-modal`) and
+  `CnvRsError` (feature `cnv`).
+- `CompressedSparseData2::indptr`, `CsrBatch::indptr` and the GPU sparse
+  constructors are `u64`, so matrices past `u32::MAX` values no longer
+  overflow. Old serialised blobs still decode. Needs edge-rs 0.5.0.
+- GPU paths error with `IndptrExceedsU32` (new on `SparseErrors` and
+  `CoreErrors`) past `u32::MAX` values; MLX refuses past `i32::MAX`.
+- `CompressedSparseData2::validate` refuses an `indptr` that does not start
+  at 0.
 - `KnnParams::ef_budget` is now `epsilon: Option<f32>`, the NN-Descent query's
-  search bound relaxation (R list key `epsilon`). `generate_knn_nndescent`
-  takes it in the same place.
+  search bound relaxation (R list key `epsilon`), also on
+  `generate_knn_nndescent`.
+- `KnnParams` gains `pipnn_r` and `pipnn_ef_search`, `KnnParamsGpu` gains
+  `pipnn_r`, and `KnnSearch` / `KnnSearchGpu` gain a PiPNN variant.
 
 ### Features
 
@@ -32,19 +36,12 @@ tree above 4,096 cells. Everything else is unchanged, including the
 - `sc_analysis::scslide` (feature `multi-modal`): `run_scslide`,
   `landmark_counts` and `sample_diffusion_map`, with optional cross-fitted PLS
   over donor folds.
-- `"pipnn"` kNN method on the CPU (`KnnParams::pipnn_r`, `pipnn_ef_search`,
-  `generate_knn_pipnn`) and on wgpu and MLX (`KnnParamsGpu::pipnn_r`, beam
-  fields shared with CAGRA), self-kNN and cross-query alike.
-- `sc_analysis::cnv` (feature `cnv`, forwarded by the facade and
-  `bixverse-r`): numbat's expression-only copy number inference through
-  cnv-sc-rs, streamed off the cell-major file (`run_cnv_sc`, `StoreBlocks`,
-  `CnvScParamsSpec`).
-- `store::chunk_index`: `CellChunkIndex` also indexes v5 gene stores.
-  `decode_genes()` decodes fetched gene chunks into CSC, with an optional cell
-  subset, matching `read_genes_sparse()` on the file; `decode_gene_chunks()`
-  gives one `CscGeneChunk` each, matching `read_gene_parallel()`.
-  `decode_cells()` on a gene store and `decode_genes()` on a cell store return
-  `ReaderModeMismatch`.
+- `"pipnn"` kNN method on the CPU, wgpu and MLX, self-kNN and cross-query
+  (`pipnn_r`, `pipnn_ef_search`).
+- `sc_analysis::cnv` (feature `cnv`): numbat's expression-only copy number
+  inference through cnv-sc-rs, streamed off the cell-major file.
+- `store::chunk_index`: `CellChunkIndex` also decodes v5 gene stores
+  (`decode_genes()`, `decode_gene_chunks()`).
 
 ## 0.13.0
 

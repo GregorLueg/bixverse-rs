@@ -13,7 +13,7 @@ exclude = ["tests/"]
 
 [features]
 ## Multi-modal single cell analysis (WNN, ADT normalisation)
-multi-modal = []
+multi-modal = ["dep:manifolds-rs"]
 ## Bonsai trees over single cell counts via `bonsai-rs`, with Sanity
 ## posteriors as the input
 bonsai = ["dep:bonsai-rs"]
@@ -38,7 +38,7 @@ edge-rs.workspace = true
 faer.workspace = true
 half.workspace = true
 indexmap.workspace = true
-manifolds-rs.workspace = true
+manifolds-rs = { workspace = true, optional = true }
 rand.workspace = true
 rayon.workspace = true
 rustc-hash.workspace = true

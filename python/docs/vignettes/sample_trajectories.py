@@ -51,8 +51,8 @@ from bixverse.params import EdgerQlParams, MinQualityParams
 #
 # The 104k cell subset of [Ahern, et al.](https://pubmed.ncbi.nlm.nih.gov/35216673/)
 # the scSLIDE vignette uses: PBMCs of 40 donors, ten healthy and ten each with
-# mild, severe and critical COVID-19, with 1,500 to 3,000 cells per donor.
-# Raw counts plus donor-level metadata.
+# mild, severe and critical COVID-19, with 1,493 to 3,000 cells per donor after
+# QC. Raw counts plus donor-level metadata.
 
 # %%
 ahern_h5ad = bv.io.download_ahern_covid()
@@ -129,9 +129,10 @@ pl.DataFrame({"cluster": res.landmark_labels}).group_by("cluster").len().sort(
 # %% [markdown]
 # ## Donor coordinates
 #
-# `sample_diffusion_map` takes the chi-squared residuals of that table, centres
-# each landmark across donors and runs a diffusion map over the donors with
-# cosine distance. Seurat does the same through destiny with `1 - Pearson` and a
+# `sample_diffusion_map` takes the chi-squared residuals of that table, scales
+# each landmark across donors the way Seurat's `ScaleData` does (centred, unit
+# variance, clipped at 10) and runs a diffusion map over the donors with cosine
+# distance. Seurat does the same through destiny with `1 - Pearson` and a
 # complete graph, so the components agree with it up to sign and scale, not to
 # the digit.
 
@@ -279,9 +280,7 @@ shuffles.group_by("n_folds").agg(
 # In-sample, the shuffled labels come out above chance: the PLS bends the
 # landmark neighbourhoods towards whatever it was trained on. Cross-fitted, they
 # sit at chance. Five shuffles is a small sample, so take the size of the gap
-# with a pinch of salt; twenty permutations of the same experiment gave 0.22
-# in-sample against 0.14 cross-fitted. The real labels survive cross-fitting
-# comfortably:
+# with a pinch of salt. The real labels survive cross-fitting comfortably:
 
 # %%
 pl.DataFrame(
@@ -342,7 +341,7 @@ traj_de.sort("p_value").head(15)
 #   better correlated genes and more readable landmarks.
 # - Not here yet: ComBat on the landmark table for multi-batch donors, and
 #   Seurat's CPPLS variant of the PLS.
-# - Cross-fitting costs about two and a half times the single fit and is cheap
+# - Cross-fitting costs about twice the single fit and is cheap
 #   next to the preprocessing. With a phenotype in the model, it is the version
 #   to report.
 #

@@ -4,6 +4,7 @@
 use ann_search_rs::prelude::{KNN_GRAPH_EMPTY, KnnGraph, NNDescentKnnParams, PipnnParams};
 use ann_search_rs::utils::KnnValidation;
 use ann_search_rs::utils::dist::{Dist, SimdDistance, parse_ann_dist};
+use ann_search_rs::utils::hash_prune::MAX_L_MAX as PIPNN_MAX_L_MAX;
 use ann_search_rs::*;
 use faer::{Mat, MatRef, RowRef};
 use rayon::prelude::*;
@@ -155,8 +156,10 @@ pub struct KnnParams {
     /// NNDescent: search bound relaxation for queries against an index. The
     /// walk stops once no candidate lies within the current kth distance
     /// relaxed by `epsilon`; higher values buy recall for time. `None` uses
-    /// the `ann-search-rs` default. A self-kNN has no query phase, so this
-    /// only acts on cross-queries (BBKNN, Symphony, fastMNN).
+    /// the `ann-search-rs` default. The `"nndescent"` self-kNN returns the
+    /// built graph without a query phase, so this acts on cross-queries
+    /// (BBKNN, Symphony, fastMNN, Seurat anchors) and on
+    /// [generate_knn_nndescent], which self-queries its index.
     pub epsilon: Option<f32>,
 
     /// HNSW: connections per given layer to use
@@ -172,7 +175,8 @@ pub struct KnnParams {
     /// `sqrt(n_list)`
     pub n_probe: Option<usize>,
     /// PiPNN: maximum out-degree of the graph. `None` uses the `ann-search-rs`
-    /// default.
+    /// default. At most 255 plus the random links carry edges; see
+    /// [pipnn_params].
     pub pipnn_r: Option<usize>,
     /// PiPNN: beam width of the search, the recall knob.
     pub pipnn_ef_search: usize,
@@ -213,6 +217,11 @@ impl KnnParams {
 
 /// The PiPNN build parameters for a requested out-degree
 ///
+/// The final prune of `ann-search-rs` picks each node's edges from its
+/// HashPrune reservoir (`l_max` slots) plus a few random links, so an `r`
+/// above `l_max` would only pad the graph. The reservoir is raised to `r`
+/// here, up to the upstream cap of [PIPNN_MAX_L_MAX] slots.
+///
 /// ### Params
 ///
 /// * `r` - Maximum out-degree of the graph. `None` keeps the `ann-search-rs`
@@ -220,11 +229,14 @@ impl KnnParams {
 ///
 /// ### Returns
 ///
-/// The `ann-search-rs` defaults with `r` swapped in where given.
+/// The `ann-search-rs` defaults with `r` swapped in where given and `l_max`
+/// at least `r`.
 pub fn pipnn_params(r: Option<usize>) -> PipnnParams {
     let defaults = PipnnParams::default();
+    let r = r.unwrap_or(defaults.r);
     PipnnParams {
-        r: r.unwrap_or(defaults.r),
+        r,
+        l_max: defaults.l_max.max(r).min(PIPNN_MAX_L_MAX),
         ..defaults
     }
 }
@@ -470,7 +482,8 @@ fn build_and_query_knn<I, E>(
 /// * `ef_search` - Size of candidate list during search (higher = better
 ///   recall, slower)
 /// * `seed` - Seed for the HNSW algorithm
-/// * `validate_index` - Shall the index be validated with an exhaustive search.
+/// * `validate_index` - Shall the index be validated with an exhaustive search. The
+///   printed recall uses the index's default search budget, not `ef_search`.
 /// * `verbose` - Controls verbosity
 ///
 /// ### Returns
@@ -806,7 +819,8 @@ pub fn generate_knn_exhaustive(
 ///   default.
 /// * `ef_search` - Beam width of the self-query.
 /// * `seed` - Seed for the PiPNN build
-/// * `validate_index` - Shall the index be validated with an exhaustive search.
+/// * `validate_index` - Shall the index be validated with an exhaustive search. The
+///   printed recall uses the index's default search budget, not `ef_search`.
 /// * `verbose` - Controls verbosity of the algorithm
 ///
 /// ### Returns
@@ -975,7 +989,9 @@ pub fn generate_knn_nndescent_graph(
 /// * `knn_params` - The parameters for the approximate nearest neighbour
 ///   search.
 /// * `return_dist` - Return the distances.
-/// * `validate_index` - Shall the index be validated with an exhaustive search.
+/// * `validate_index` - Shall the index be validated with an exhaustive search. For HNSW
+///   and PiPNN the printed recall uses the index's default search budget, not
+///   the caller's `ef_search` / `pipnn_ef_search`.
 /// * `seed` - Seed for reproducibility
 /// * `verbose` - Controls verbosity of the function.
 ///
@@ -1893,11 +1909,49 @@ mod tests {
         assert_eq!(via_params, direct);
     }
 
-    /// [`pipnn_params`] swaps in `r` and keeps every other upstream default.
+    /// [`pipnn_params`] swaps in `r`, grows the reservoir to it within the
+    /// upstream cap and keeps every other upstream default.
     #[test]
     fn test_pipnn_params_swaps_in_r() {
-        assert_eq!(pipnn_params(None).r, PipnnParams::default().r);
+        let defaults = PipnnParams::default();
+        assert_eq!(pipnn_params(None).r, defaults.r);
+        assert_eq!(pipnn_params(None).l_max, defaults.l_max);
         assert_eq!(pipnn_params(Some(12)).r, 12);
-        assert_eq!(pipnn_params(Some(12)).alpha, PipnnParams::default().alpha);
+        assert_eq!(pipnn_params(Some(12)).l_max, defaults.l_max);
+        assert_eq!(pipnn_params(Some(12)).alpha, defaults.alpha);
+        assert_eq!(pipnn_params(Some(100)).l_max, 100);
+        assert_eq!(pipnn_params(Some(400)).l_max, PIPNN_MAX_L_MAX);
+        assert!(pipnn_params(Some(400)).validate().is_ok());
+    }
+
+    /// `pipnn_r` and `pipnn_ef_search` reach the build and the search: a thin
+    /// graph searched with a beam of `k` must lose recall against the
+    /// defaults.
+    #[test]
+    fn test_pipnn_r_and_beam_reach_the_index() {
+        let (n, k) = (1_000usize, 10usize);
+        let data = clustered_data(n, 16, 8);
+        let exact = KnnParams {
+            knn_method: "exhaustive".to_string(),
+            k,
+            ..Default::default()
+        };
+        let (truth, _) =
+            generate_knn_with_dist(data.as_ref(), &exact, false, false, 42, false).unwrap();
+        let recall_of = |r: Option<usize>, ef: usize| {
+            let params = KnnParams {
+                knn_method: "pipnn".to_string(),
+                k,
+                pipnn_r: r,
+                pipnn_ef_search: ef,
+                ..Default::default()
+            };
+            let (got, _) =
+                generate_knn_with_dist(data.as_ref(), &params, false, false, 42, false).unwrap();
+            recall(&got, &truth)
+        };
+        let full = recall_of(None, 64);
+        let thin = recall_of(Some(4), k);
+        assert!(thin < full, "thin {thin:.4}, default {full:.4}");
     }
 }

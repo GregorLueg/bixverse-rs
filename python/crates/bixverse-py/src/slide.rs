@@ -12,6 +12,7 @@ use faer::MatRef;
 use numpy::{PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use py_common::convert::{CSlice, flat_array, from_py, index_vec, mat_array, mat_view, u32_array};
 use py_common::error::BvErr;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
@@ -29,8 +30,14 @@ use pyo3::types::{PyDict, PyList};
 ///
 /// ### Returns
 ///
-/// The array.
+/// The array, or a `ValueError` naming the first row of another length.
 fn rows_array<'py>(py: Python<'py>, rows: &[Vec<usize>], k: usize) -> PyResult<Bound<'py, PyAny>> {
+    if let Some((i, r)) = rows.iter().enumerate().find(|(_, r)| r.len() != k) {
+        return Err(PyValueError::new_err(format!(
+            "cell {i} has {} landmarks, expected k_count = {k}",
+            r.len()
+        )));
+    }
     let flat: Vec<u32> = rows
         .iter()
         .flat_map(|r| r.iter().map(|&v| v as u32))
@@ -57,7 +64,7 @@ fn rows_array<'py>(py: Python<'py>, rows: &[Vec<usize>], k: usize) -> PyResult<B
 /// * `pca` - `(n_cells, d)` `float32` embedding
 /// * `params` - `to_rust(ScSlideParams)`
 /// * `seed` - Seed
-/// * `verbose` - Controls verbosity
+/// * `verbose` - Controls verbosity; progress lines above 0
 ///
 /// ### Returns
 ///
@@ -65,7 +72,7 @@ fn rows_array<'py>(py: Python<'py>, rows: &[Vec<usize>], k: usize) -> PyResult<B
 /// `cell_landmarks` `(n_cells, k_count)`, `pls_embedding`, `donor_folds`,
 /// `training_cells` and `pls_genes` (one array per fold).
 #[pyfunction]
-#[pyo3(signature = (f_path_cells, cells_to_keep, donors, y_donor, cell_types, hvg, pca, params, seed = 42, verbose = true))]
+#[pyo3(signature = (f_path_cells, cells_to_keep, donors, y_donor, cell_types, hvg, pca, params, seed = 42, verbose = 1))]
 #[allow(clippy::too_many_arguments)]
 pub fn scslide<'py>(
     py: Python<'py>,
@@ -78,7 +85,7 @@ pub fn scslide<'py>(
     pca: PyReadonlyArray2<'py, f32>,
     params: &Bound<'py, PyAny>,
     seed: usize,
-    verbose: bool,
+    verbose: usize,
 ) -> PyResult<Bound<'py, PyDict>> {
     let params: ScSlideParams = from_py(params, "scSLIDE params")?;
     let cells = index_vec(&cells_to_keep)?;
@@ -88,10 +95,10 @@ pub fn scslide<'py>(
     let (n_donors, q) = (y_donor.shape()[0], y_donor.shape()[1]);
     let y = MatRef::from_row_major_slice(y_donor.c_slice()?, n_donors, q);
     let pca = mat_view(&pca)?;
-    let reader = ParallelSparseReader::new(f_path_cells).map_err(BvErr::from)?;
 
     let res = py
         .detach(|| {
+            let reader = ParallelSparseReader::new(f_path_cells)?;
             run_scslide(
                 &reader,
                 &cells,
@@ -102,7 +109,7 @@ pub fn scslide<'py>(
                 pca,
                 &params,
                 seed,
-                verbose,
+                verbose > 0,
             )
         })
         .map_err(BvErr::from)?;

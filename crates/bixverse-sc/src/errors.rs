@@ -17,6 +17,7 @@ pub enum ScErrors {
     EdgeRsError(#[from] edge_rs::errors::EdgeErrors),
 
     /// Propagates an error from `manifolds-rs`.
+    #[cfg(feature = "multi-modal")]
     #[error("Error from the manifolds-rs crate: {0}")]
     ManifoldsRsError(#[from] manifolds_rs::errors::ManifoldsError),
 
@@ -46,7 +47,7 @@ pub enum ScErrors {
     SanityRsError(#[from] bonsai_rs::sanity_sc_rs::errors::SanityErrors),
 
     // -- cnv-sc-rs --
-    /// Propagate errors from the cnv-sc-rs crate
+    /// Propagates an error from `cnv-sc-rs`.
     #[cfg(feature = "cnv")]
     #[error("Error from the cnv-sc-rs crate: {0}")]
     CnvRsError(#[from] cnv_sc_rs::errors::CnvErrors),

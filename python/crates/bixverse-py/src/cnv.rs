@@ -1,8 +1,9 @@
 //! Copy number inference: the store-backed entry into `cnv-sc-rs`.
 //!
 //! The pipeline lives in `bixverse_sc::sc_analysis::cnv`; this only moves
-//! buffers. Rows of every per-cell output are positions in `cell_indices`,
-//! gene indices positions in `gene_indices`.
+//! buffers. Rows of every per-cell output are positions in `cell_indices`.
+//! No gene index crosses back: bins and segments carry their genomic
+//! coordinates, read through the result's genomic order.
 
 use bixverse_sc::prelude::{ParallelSparseReader, parse_verbosity_level};
 use bixverse_sc::sc_analysis::cnv::cnv_sc_rs::cnv::{CnvParams, CnvResult};

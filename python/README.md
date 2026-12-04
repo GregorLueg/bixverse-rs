@@ -72,7 +72,7 @@ lines but not what Rust prints.
 | `bv.io` | h5ad, anndata Zarr, 10x h5, MTX and in-memory loaders, saving, h5ad, Zarr and Cell Ranger writers, store upgrades, archives, example data |
 | `bv.qc` | gene set proportions, MAD outlier calls, fixed thresholds |
 | `bv.pp` | HVGs, PCA, Pearson residuals and scTransform, MAGIC |
-| `bv.graph` | kNN (the `ann-search-rs` indices), neighbour graphs, Leiden and Louvain, fast clustering |
+| `bv.graph` | kNN (the `ann-search-rs` indices, PiPNN included), neighbour graphs, Leiden and Louvain, fast clustering |
 | `bv.embed` | UMAP, t-SNE, PHATE, densMAP, den-SNE, ForceAtlas2 (`embed` extra) |
 | `bv.integrate` | fastMNN, Harmony v1 and v2, Seurat CCA and RPCA, BBKNN, kBET and friends |
 | `bv.doublets` | Scrublet, boosted doublet detection, scDblFinder, empty droplets, CellSweep |
@@ -80,6 +80,7 @@ lines but not what Rust prints.
 | `bv.annotate` | scType, Symphony reference mapping, Seurat label transfer |
 | `bv.metacells` | SEACells, SuperCells, hdWGCNA-style and MetaCells2 meta cells |
 | `bv.traj`, `bv.trees` | Palantir, PAGA, gene trends, scSLIDE sample trajectories; Bonsai cell trees |
+| `bv.cnv` | copy number inference from expression (numbat's expression path) |
 | `bv.pathways`, `bv.nmf` | module scores, AUCell, VISION, Hotspot, SCENIC, decoupler-style activities; consensus NMF |
 | `bv.mm` | ADT counts, DSB and CLR, WNN |
 | `bv.atac` | ATAC peaks or tiles from 10x h5 or fragments, fragment QC, AMULET, peak calling, TF-IDF, LSI, rLSI, gene activity |

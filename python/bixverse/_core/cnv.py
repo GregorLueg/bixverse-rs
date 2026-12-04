@@ -41,7 +41,9 @@ logger = logging.getLogger(__name__)
 LOG_ODDS_COLUMNS = ("pooled", "loh", "del", "amp")
 
 _AUTOSOME = r"(?i)^(?:chr)?([1-9]|1[0-9]|2[0-2])$"
-_VERSION = re.compile(r"\.\d+$")
+# the version suffix of an Ensembl gene id (ENSG..., ENSMUSG..., ...); clone
+# names such as AC012345.1 also end in .N but are distinct genes
+_VERSION = re.compile(r"^(ENS[A-Z]*G\d+)\.\d+$")
 
 
 ###########
@@ -129,8 +131,8 @@ class CnvResult:
 
 @beartype
 def _strip_version(ids: Sequence[str] | np.ndarray) -> list[str]:
-    """Ensembl ids without their `.N` version suffix."""
-    return [_VERSION.sub("", str(g)) for g in ids]
+    """Ensembl ids without their `.N` version suffix; other ids unchanged."""
+    return [_VERSION.sub(r"\1", str(g)) for g in ids]
 
 
 @beartype
@@ -338,10 +340,12 @@ def infer_cnv(
         reference_key: obs column with the cell labels.
         reference_groups: Labels in `reference_key` taken as normal.
         genes: Gene loci: `gene_id` (matching `sc.gene_ids()`), `chrom`,
-            `start`, `end` in bp. Exclusive with `gtf`.
+            `start`, `end` in bp, 0-based start and exclusive end as the GTF
+            reader returns them. Exclusive with `gtf`.
         gtf: Gene annotation (GENCODE or Ensembl) to take the loci from.
         match_on: GTF attribute matched to `sc.gene_ids()`. Ensembl version
-            suffixes are ignored on `gene_id`.
+            suffixes (`ENSG00000141510.18`) are ignored on `gene_id`; other
+            ids are matched as they are.
         pool_reference: Pool all reference cells into one profile.
         cnv_params: The parameters. `None` uses numbat's defaults.
         verbose: `0` (`False`) silent, `1` (`True`) stage timings.
@@ -350,7 +354,8 @@ def infer_cnv(
         The `CnvResult`, rows in `sc.cells_to_keep` order.
 
     Raises:
-        ValueError: On missing loci or reference labels.
+        ValueError: On missing loci or reference labels, or a bare string as
+            `reference_groups`.
         BixverseError: When the pipeline fails, e.g. too few cells per
             pseudobulk.
 
@@ -365,6 +370,11 @@ def infer_cnv(
         ... )
         >>> res.segments.filter(pl.col("state_post") != "neu")
     """
+    if isinstance(reference_groups, str):
+        raise ValueError(
+            "reference_groups takes a list of labels; wrap a single one: "
+            f"[{reference_groups!r}]."
+        )
     check_rna_counts(sc, "infer_cnv", refuse=True)
     params = cnv_params or CnvParams()
     cell_idx = sc.cells_to_keep.copy()
