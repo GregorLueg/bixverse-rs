@@ -24,8 +24,9 @@ Builds against the `bixverse-rs` workspace at 0.14.0.
 - `knn_method="pipnn"` (CPU and `bixverse_gpu`, wgpu and MLX), with
   `pipnn_r` and `pipnn_ef_search` (CPU) and `pipnn_r` plus the beam fields
   (GPU). `bv.embed` and `bvg.embed` take `ann="pipnn"` / `"pipnn_gpu"`.
-- The NN-Descent and CAGRA kNN can differ at the same seed (ann-search-rs
-  0.14.0).
+- NN-Descent cross-queries (BBKNN, Symphony, fastMNN) and the GPU `"cagra"`
+  kNN can differ at the same seed (ann-search-rs 0.14.0). The `"nndescent"`
+  self-kNN is unchanged.
 
 ## 0.4.2
 
