@@ -1091,7 +1091,9 @@ dependencies = [
 
 [[package]]
 name = "cnv-sc-rs"
-version = "0.1.0"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "869b6562b92a4a59d5cefe81d46dafff70d7045e9ead72eea4dea5061f409374"
 dependencies = [
  "ann-search-rs",
  "bonsai-rs",
