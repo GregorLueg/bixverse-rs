@@ -32,10 +32,6 @@ codegen-units = 4
 # Dependencies #
 ################
 
-# Local edge-rs until its u64 indptr release; swap for the published version
-[patch.crates-io]
-edge-rs = { path = "/Users/gregorlueg/repos/shared/edge-rs/.claude/worktrees/cheeky-honking-biscuit" }
-
 [workspace.dependencies]
 # Workspace crates. Every internal dependency drops default features, so a
 # feature switched off at the top cannot be switched back on underneath.

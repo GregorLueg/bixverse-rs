@@ -17,10 +17,6 @@ authors = ["Gregor Lueg <gregorlueg@me.com>"]
 license = "MIT"
 publish = false
 
-# Local edge-rs until its u64 indptr release; swap for the published version
-[patch.crates-io]
-edge-rs = { path = "/Users/gregorlueg/repos/shared/edge-rs/.claude/worktrees/cheeky-honking-biscuit" }
-
 [workspace.dependencies]
 py-common = { path = "crates/py-common" }
 bixverse-atac = { path = "../crates/bixverse-atac" }

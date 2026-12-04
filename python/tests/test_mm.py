@@ -113,7 +113,7 @@ def test_get_adt_counts_selections(sc, adt):
     np.testing.assert_array_equal(counts.genes, [0, 4])
     m = counts.matrix
     dense = np.zeros(m.shape)
-    rows = np.repeat(np.arange(m.shape[0]), np.diff(m.indptr.astype(np.int64)))
+    rows = np.repeat(np.arange(m.shape[0]), np.diff(m.indptr))
     dense[rows, m.indices] = m.data
     np.testing.assert_allclose(dense, adt.counts[[3, 0]][:, [0, 4]])
 
