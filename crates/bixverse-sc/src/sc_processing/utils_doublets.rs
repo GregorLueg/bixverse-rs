@@ -806,6 +806,13 @@ pub fn dispatch_knn(
             seed,
             verbose,
         ),
+        KnnSearch::Pipnn => {
+            let params = KnnParams {
+                k,
+                ..knn_params.clone()
+            };
+            Ok(generate_knn_with_dist(embd, &params, false, false, seed, verbose)?.0)
+        }
         KnnSearch::Exhaustive => generate_knn_exhaustive(embd, &knn_params.ann_dist, k, verbose),
         KnnSearch::Ivf => generate_knn_ivf(
             embd,

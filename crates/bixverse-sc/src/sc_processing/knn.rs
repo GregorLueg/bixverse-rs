@@ -48,6 +48,8 @@ pub enum KnnSearch {
     NNDescent,
     /// IVF
     Ivf,
+    /// PiPNN graph index
+    Pipnn,
     /// Exhaustive
     Exhaustive,
 }
@@ -70,6 +72,7 @@ pub fn parse_knn_method(s: &str) -> Option<KnnSearch> {
         "nndescent" => Some(KnnSearch::NNDescent),
         "exhaustive" => Some(KnnSearch::Exhaustive),
         "ivf" => Some(KnnSearch::Ivf),
+        "pipnn" => Some(KnnSearch::Pipnn),
         _ => None,
     }
 }
@@ -89,7 +92,7 @@ pub fn de_knn_method<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error
         Some(_) => Ok(s),
         None => Err(D::Error::custom(format!(
             "knn_method must be one of 'kmknn', 'annoy', 'hnsw', 'nndescent', \
-             'exhaustive' or 'ivf' ('cagra' is GPU / MLX only), got '{s}'"
+             'exhaustive', 'ivf' or 'pipnn' ('cagra' is GPU / MLX only), got '{s}'"
         ))),
     }
 }
@@ -127,8 +130,8 @@ pub fn de_ann_dist<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct KnnParams {
-    ///  Which of the kNN methods to use. One of `"annoy"`, `"hnsw"`, `"ivf"`,
-    /// `"kmknn"`, `"exhaustive"` or `"nndescent"` are supported for now.
+    /// Which of the kNN methods to use: `"annoy"`, `"hnsw"`, `"ivf"`,
+    /// `"kmknn"`, `"exhaustive"`, `"nndescent"` or `"pipnn"`.
     #[serde(deserialize_with = "de_knn_method")]
     pub knn_method: String,
     /// Distance metric to use. One of `"euclidean"` or `"cosine"`.
@@ -1010,6 +1013,22 @@ pub fn generate_knn_with_dist(
             })?;
             knn_graph_to_rows(graph)
         }
+        KnnSearch::Pipnn => {
+            let index = timed("Generated PiPNN index", verbose, || {
+                build_pipnn_index(embd, None, &knn_params.ann_dist, seed, verbosity)
+            })?;
+            let (indices, distances) = timed("Queried PiPNN index", verbose, || {
+                query_pipnn_self(&index, k_plus_one, None, return_dist, verbosity)
+            })?;
+            if validate_index && verbose {
+                let recall = index.validate_index(k_plus_one, seed, None)?;
+                println!(
+                    "Recall of approximate nearest neighbours search in random subset: {:.2}",
+                    recall
+                );
+            }
+            (indices, distances)
+        }
         KnnSearch::Exhaustive => {
             let index = timed("Generated Exhaustive index", verbose, || {
                 build_exhaustive_index(embd, &knn_params.ann_dist, verbosity)
@@ -1541,6 +1560,38 @@ mod tests {
             "graph recall was {:.4} against exhaustive",
             recall
         );
+    }
+
+    #[test]
+    fn test_pipnn_method_is_parsed() {
+        assert_eq!(parse_knn_method("pipnn"), Some(KnnSearch::Pipnn));
+        assert_eq!(parse_knn_method("PiPNN"), Some(KnnSearch::Pipnn));
+    }
+
+    #[test]
+    fn test_pipnn_returns_valid_self_excluded_neighbours() {
+        let (n, k) = (128usize, 5usize);
+        let data = clustered_data(n, 8, 4);
+        let params = KnnParams {
+            knn_method: "pipnn".to_string(),
+            ann_dist: "euclidean".to_string(),
+            k,
+            ..Default::default()
+        };
+
+        let (indices, distances) =
+            generate_knn_with_dist(data.as_ref(), &params, true, false, 42, false)
+                .expect("PiPNN must build and query the synthetic graph");
+        let distances = distances.expect("distances were requested");
+
+        assert_eq!(indices.len(), n);
+        for (i, (row, dists)) in indices.iter().zip(distances).enumerate() {
+            assert_eq!(row.len(), k, "row {i} has the wrong number of neighbours");
+            assert_eq!(dists.len(), k, "row {i} has the wrong number of distances");
+            assert!(!row.contains(&i), "row {i} contains itself");
+            assert!(row.iter().all(|&j| j < n), "row {i} contains an invalid id");
+            assert!(dists.iter().all(|d| d.is_finite() && *d >= 0.0));
+        }
     }
 
     /// Short rows, empty ones included, come back as the exact neighbours with

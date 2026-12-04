@@ -1021,6 +1021,14 @@ pub fn generate_knn_cross_with_dist(
                 query_nndescent_index(query, &index, k, knn_params.ef_budget, true, verbosity)
             })?
         }
+        KnnSearch::Pipnn => {
+            let index = timed("Generated PiPNN index", verbose, || {
+                build_pipnn_index(reference, None, &knn_params.ann_dist, seed, verbosity)
+            })?;
+            timed("Queried PiPNN index", verbose, || {
+                query_pipnn_index(query, &index, k, None, true, verbosity)
+            })?
+        }
         KnnSearch::Exhaustive => {
             let index = timed("Generated Exhaustive index", verbose, || {
                 build_exhaustive_index(reference, &knn_params.ann_dist, verbosity)

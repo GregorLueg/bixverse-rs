@@ -221,6 +221,10 @@ pub fn batch_knn_search(
             )?;
             query_nndescent_index(query, &index, k, params.ef_budget, true, ann_verbosity)?
         }
+        KnnSearch::Pipnn => {
+            let index = build_pipnn_index(reference, None, &params.ann_dist, seed, ann_verbosity)?;
+            query_pipnn_index(query, &index, k, None, true, ann_verbosity)?
+        }
         KnnSearch::Exhaustive => {
             let index = build_exhaustive_index(reference, &params.ann_dist, ann_verbosity);
             query_exhaustive_index(query, &index, k, true, ann_verbosity)?

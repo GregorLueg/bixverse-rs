@@ -303,6 +303,23 @@ fn get_batch_balanced_knn(
                     ann_verbosity,
                 )?
             }
+            &KnnSearch::Pipnn => {
+                let index = build_pipnn_index(
+                    sub_matrix.as_ref(),
+                    None,
+                    &bbknn_params.knn_params.ann_dist,
+                    seed,
+                    ann_verbosity,
+                )?;
+                query_pipnn_index(
+                    mat,
+                    &index,
+                    bbknn_params.neighbours_within_batch + 1,
+                    None,
+                    false,
+                    ann_verbosity,
+                )?
+            }
             &KnnSearch::Exhaustive => {
                 let index = build_exhaustive_index(
                     sub_matrix.as_ref(),
