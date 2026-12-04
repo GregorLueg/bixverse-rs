@@ -15,7 +15,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
 use crate::batch::{Layer, adopt_csr, gene_remap};
-use py_common::convert::CSlice;
+use py_common::convert::{CSlice, indptr_out};
 use py_common::error::BvErr;
 
 ////////////////
@@ -103,7 +103,7 @@ impl PyCellReader {
     /// ### Returns
     ///
     /// `(data, indices, indptr, (n_rows, n_cols))`: `f32` values, `uint32`
-    /// column indices and `uint64` row pointers. An exception for a gene-major
+    /// column indices and `int64` row pointers. An exception for a gene-major
     /// store, an unknown layer, or an out-of-range or repeated index.
     #[pyo3(signature = (cells, layer = "raw", genes = None))]
     fn read_csr<'py>(
@@ -162,7 +162,7 @@ impl PyCellReader {
         (
             data.into_pyarray(py),
             indices.into_pyarray(py),
-            indptr.into_pyarray(py),
+            indptr_out(py, indptr),
             shape,
         )
             .into_pyobject(py)

@@ -6,7 +6,7 @@
 //!
 //! The generators and the in-memory residual stages live in `bixverse-sc`;
 //! this only moves buffers. Every index is 0-based. A meta cell matrix
-//! crosses as its CSR parts, `indptr` as `uint64`.
+//! crosses as its CSR parts, `indptr` as `int64`.
 
 use bixverse_sc::mc_analysis::metacell_density::{
     DensityRegion, compute_compactness, compute_diffusion_density, compute_separation,
@@ -461,7 +461,7 @@ pub fn mc_hvg<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     params: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyDict>> {
@@ -499,7 +499,7 @@ pub fn mc_pca<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     no_pcs: usize,
     params: &Bound<'py, PyAny>,
@@ -553,7 +553,7 @@ pub fn mc_fit_residuals(
     py: Python<'_>,
     data: PyReadonlyArray1<'_, f32>,
     indices: PyReadonlyArray1<'_, u32>,
-    indptr: PyReadonlyArray1<'_, u64>,
+    indptr: PyReadonlyArray1<'_, i64>,
     shape: (usize, usize),
     method: &str,
     group_of_cell: Option<PyReadonlyArray1<'_, u32>>,
@@ -619,7 +619,7 @@ pub fn mc_residual_variance<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     fit: &PyResidualFit,
     n_hvg: usize,
@@ -674,7 +674,7 @@ pub fn mc_pca_residuals<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     fit: &PyResidualFit,
     gene_indices: PyReadonlyArray1<'py, u32>,

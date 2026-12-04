@@ -9,7 +9,7 @@ use bixverse_sc_data::synthetic::{
 };
 use faer::Mat;
 use numpy::{IntoPyArray, PyArrayMethods};
-use py_common::convert::u32_array;
+use py_common::convert::{indptr_out, u32_array};
 use py_common::error::BvErr;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -73,7 +73,7 @@ fn configs(cell_configs: &Bound<'_, PyAny>) -> PyResult<Vec<CellTypeConfig>> {
 ///
 /// ### Returns
 ///
-/// `data`, `indices` (`uint32`), `indptr` (`uint64`; CSR over cells), `nrow`, `ncol`,
+/// `data`, `indices` (`uint32`), `indptr` (`int64`; CSR over cells), `nrow`, `ncol`,
 /// `cell_type_indices`, `batch_indices` and `sample_indices` (`None` unless
 /// both sample arguments are given).
 #[pyfunction]
@@ -121,7 +121,7 @@ pub fn synthetic_sc_data<'py>(
     let d = PyDict::new(py);
     d.set_item("data", csr.data.into_pyarray(py))?;
     d.set_item("indices", csr.indices.into_pyarray(py))?;
-    d.set_item("indptr", csr.indptr.into_pyarray(py))?;
+    d.set_item("indptr", indptr_out(py, csr.indptr))?;
     d.set_item("nrow", csr.shape.0)?;
     d.set_item("ncol", csr.shape.1)?;
     d.set_item("cell_type_indices", u32_array(py, &cell_types))?;
@@ -231,7 +231,7 @@ pub fn synthetic_dialogue_data<'py>(
     let d = PyDict::new(py);
     d.set_item("data", csr.data.into_pyarray(py))?;
     d.set_item("indices", csr.indices.into_pyarray(py))?;
-    d.set_item("indptr", csr.indptr.into_pyarray(py))?;
+    d.set_item("indptr", indptr_out(py, csr.indptr))?;
     d.set_item("nrow", csr.shape.0)?;
     d.set_item("ncol", csr.shape.1)?;
     d.set_item("cell_type_indices", PyList::new(py, cell_types)?)?;
@@ -274,7 +274,7 @@ pub fn synthetic_cellsweep_data<'py>(
     let d = PyDict::new(py);
     d.set_item("data", csr.data.into_pyarray(py))?;
     d.set_item("indices", csr.indices.into_pyarray(py))?;
-    d.set_item("indptr", csr.indptr.into_pyarray(py))?;
+    d.set_item("indptr", indptr_out(py, csr.indptr))?;
     d.set_item("nrow", csr.shape.0)?;
     d.set_item("ncol", csr.shape.1)?;
     d.set_item(

@@ -458,7 +458,7 @@ def write_h5ad_sc(
         path,
         np.ascontiguousarray(counts.data, dtype=np.float32),
         np.ascontiguousarray(counts.indices, dtype=np.uint32),
-        np.ascontiguousarray(counts.indptr, dtype=np.uint64),
+        np.ascontiguousarray(counts.indptr, dtype=np.int64),
         _ids(obs),
         h5ad_columns(obs.drop(obs.columns[0]), factorise=False),
         _ids(var),

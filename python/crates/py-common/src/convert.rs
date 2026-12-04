@@ -25,7 +25,7 @@ use serde::de::DeserializeOwned;
 pub type CsrParts<'a, 'py> = (
     &'a PyReadonlyArray1<'py, f32>,
     &'a PyReadonlyArray1<'py, u32>,
-    &'a PyReadonlyArray1<'py, u64>,
+    &'a PyReadonlyArray1<'py, i64>,
     (usize, usize),
 );
 
@@ -223,7 +223,7 @@ pub fn csr_from_parts<T: BixverseNumeric>(
     cast: impl Fn(f32) -> T,
 ) -> PyResult<CompressedSparseData2<T, f32>> {
     let (data, indices, indptr, shape) = parts;
-    let (data, indices, indptr) = (data.c_slice()?, indices.c_slice()?, indptr.c_slice()?);
+    let (data, indices, indptr) = (data.c_slice()?, indices.c_slice()?, indptr_in(indptr)?);
     if indptr.len() != shape.0 + 1
         || data.len() != indices.len()
         || indptr.last().copied().unwrap_or(0) as usize != data.len()
@@ -235,16 +235,55 @@ pub fn csr_from_parts<T: BixverseNumeric>(
     Ok(CompressedSparseData2::from_parts(
         data.iter().map(|&x| cast(x)).collect(),
         indices.to_vec(),
-        indptr.to_vec(),
+        indptr,
         Some(data.to_vec()),
         CompressedSparseFormat::Csr,
         shape,
     ))
 }
 
+/// Row pointers from NumPy `int64`, the scipy and anndata dtype
+///
+/// ### Params
+///
+/// * `indptr` - The row pointers
+///
+/// ### Returns
+///
+/// The row pointers as `u64`, or a `ValueError` on a negative entry.
+pub fn indptr_in(indptr: &PyReadonlyArray1<'_, i64>) -> PyResult<Vec<u64>> {
+    indptr
+        .c_slice()?
+        .iter()
+        .map(|&p| {
+            u64::try_from(p).map_err(|_| PyValueError::new_err("indptr has a negative entry"))
+        })
+        .collect()
+}
+
 ///////////////
 // NumPy out //
 ///////////////
+
+/// Row pointers as NumPy `int64`, the scipy and anndata dtype
+///
+/// No stored value count gets near `i64::MAX`, so the cast cannot wrap.
+///
+/// ### Params
+///
+/// * `py` - The Python token
+/// * `indptr` - The row pointers
+///
+/// ### Returns
+///
+/// The `int64` array.
+pub fn indptr_out(py: Python<'_>, indptr: Vec<u64>) -> Bound<'_, numpy::PyArray1<i64>> {
+    indptr
+        .into_iter()
+        .map(|p| p as i64)
+        .collect::<Vec<i64>>()
+        .into_pyarray(py)
+}
 
 /// `usize` values as a numpy `uint32` array
 ///

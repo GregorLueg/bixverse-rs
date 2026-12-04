@@ -108,7 +108,7 @@ pub fn mc_scenic_grn<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     tf_indices: PyReadonlyArray1<'py, u32>,
     params: &Bound<'py, PyAny>,

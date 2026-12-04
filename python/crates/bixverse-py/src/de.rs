@@ -29,7 +29,7 @@ use edge_rs::glm::test::Tested;
 use numpy::{IntoPyArray, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use py_common::convert::CSlice;
 use py_common::convert::{dist_rows, flat_array, from_py, index_vec, knn_rows, mat_view};
-use py_common::convert::{f64_array, mat_f64, u32_array};
+use py_common::convert::{f64_array, indptr_out, mat_f64, u32_array};
 use py_common::error::BvErr;
 use py_common::results::nebula_dict;
 use pyo3::exceptions::PyValueError;
@@ -491,7 +491,7 @@ pub fn pseudobulk<'py>(
         let parts = (
             csr.data.into_pyarray(py),
             csr.indices.into_pyarray(py),
-            csr.indptr.into_pyarray(py),
+            indptr_out(py, csr.indptr),
         );
         return Ok(parts.into_pyobject(py)?.into_any());
     }

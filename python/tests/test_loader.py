@@ -29,7 +29,7 @@ def test_sparse_is_the_default(reader):
     assert batch.is_sparse
     assert batch.indptr is not None
     assert batch.indices.dtype == np.uint32
-    assert batch.indptr.dtype == np.uint64
+    assert batch.indptr.dtype == np.int64
     assert batch.norm.dtype == np.float32
 
 

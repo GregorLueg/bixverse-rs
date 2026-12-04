@@ -160,7 +160,7 @@ pub fn mc_bonsai<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     gene_indices: PyReadonlyArray1<'py, u32>,
     params: &Bound<'py, PyAny>,

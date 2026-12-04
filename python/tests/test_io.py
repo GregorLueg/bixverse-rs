@@ -222,7 +222,7 @@ def test_permute_square_matches_dense():
     m = CsrMatrix(
         s.data.astype(np.float32),
         s.indices.astype(np.uint32),
-        s.indptr.astype(np.uint64),
+        s.indptr.astype(np.int64),
         (6, 6),
     )
     order = np.array([3, 0, 5, 1, 4, 2])

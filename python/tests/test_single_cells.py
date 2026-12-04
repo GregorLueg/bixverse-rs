@@ -274,7 +274,7 @@ def test_get_counts_matches_the_written_store(exp):
     cells, genes = np.array([30, 4, 17]), np.array([11, 0, 5])
     c = bv.get_counts(sc, cells=cells, genes=genes)
     assert c.matrix.shape == (3, 3)
-    assert c.matrix.indptr.dtype == np.uint64
+    assert c.matrix.indptr.dtype == np.int64
     np.testing.assert_array_equal(c.scipy_csr().toarray(), dense[np.ix_(cells, genes)])
     np.testing.assert_array_equal(c.cells, cells)
 
@@ -400,7 +400,7 @@ def test_save_and_load_round_trip(exp):
     sc.cache.connectivities = bv.CsrMatrix(
         np.ones(2, np.float32),
         np.array([1, 0], np.uint32),
-        np.array([0, 1, 2, 2, 2], np.uint64),
+        np.array([0, 1, 2, 2, 2], np.int64),
         (4, 4),
     )
     sc.cache.magic = bv.MagicLayer(
@@ -422,7 +422,7 @@ def test_save_and_load_round_trip(exp):
     np.testing.assert_array_equal(back.cache.pca_factors, sc.cache.pca_factors)
     g, h = back.cache.connectivities, sc.cache.connectivities
     assert g is not None and h is not None
-    assert g.indptr.dtype == np.uint64
+    assert g.indptr.dtype == np.int64
     for a, b in ((g.data, h.data), (g.indices, h.indices), (g.indptr, h.indptr)):
         np.testing.assert_array_equal(a, b)
     assert g.shape == h.shape

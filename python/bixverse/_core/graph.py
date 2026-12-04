@@ -213,7 +213,7 @@ def _leiden(
     return run(
         graph.data,
         graph.indices,
-        np.ascontiguousarray(graph.indptr, dtype=np.uint64),
+        np.ascontiguousarray(graph.indptr, dtype=np.int64),
         params,
     )
 

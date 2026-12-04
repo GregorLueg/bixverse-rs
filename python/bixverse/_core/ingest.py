@@ -95,7 +95,7 @@ def csr_buffers(counts: CsrLike) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return (
         np.ascontiguousarray(data, dtype=np.uint32),
         np.ascontiguousarray(counts.indices, dtype=np.uint32),
-        np.ascontiguousarray(counts.indptr, dtype=np.uint64),
+        np.ascontiguousarray(counts.indptr, dtype=np.int64),
     )
 
 

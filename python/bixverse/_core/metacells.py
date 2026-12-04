@@ -525,12 +525,12 @@ def csr_args(
     m: CsrMatrix,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, tuple[int, int]]:
     """A CSR matrix as the `(data, indices, indptr, shape)` the meta cell
-    Rust entry points take, `indptr` as `uint64`.
+    Rust entry points take, `indptr` as `int64`.
     """
     return (
         np.ascontiguousarray(m.data),
         np.ascontiguousarray(m.indices),
-        np.ascontiguousarray(m.indptr, dtype=np.uint64),
+        np.ascontiguousarray(m.indptr, dtype=np.int64),
         m.shape,
     )
 
@@ -569,7 +569,7 @@ def csr_subset(
     return CsrMatrix(
         np.ascontiguousarray(data, dtype=np.float32),
         np.ascontiguousarray(indices, dtype=np.uint32),
-        np.ascontiguousarray(indptr, dtype=np.uint64),
+        np.ascontiguousarray(indptr, dtype=np.int64),
         (n_rows, n_cols),
     )
 
@@ -682,7 +682,7 @@ def _remap(m: CsrMatrix, gene_map: np.ndarray, n_cols: int) -> CsrMatrix:
     return CsrMatrix(
         np.ascontiguousarray(m.data[keep][order]),
         np.ascontiguousarray(mapped[order], dtype=np.uint32),
-        np.ascontiguousarray(indptr, dtype=np.uint64),
+        np.ascontiguousarray(indptr, dtype=np.int64),
         (n_rows, n_cols),
     )
 
@@ -898,7 +898,7 @@ def _rbind(mats: list[CsrMatrix], n_cols: int) -> CsrMatrix:
     return CsrMatrix(
         np.concatenate([m.data for m in mats]),
         np.concatenate([m.indices for m in mats]),
-        indptr.astype(np.uint64),
+        indptr.astype(np.int64),
         (sum(m.shape[0] for m in mats), n_cols),
     )
 

@@ -41,7 +41,7 @@ use bixverse_sc_data::store::{
 };
 use numpy::{IntoPyArray, PyReadonlyArray1, PyUntypedArrayMethods};
 use py_common::convert::CSlice;
-use py_common::convert::{from_py, max_nnz, path_str, u32_array};
+use py_common::convert::{from_py, indptr_in, max_nnz, path_str, u32_array};
 use py_common::error::BvErr;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -337,7 +337,7 @@ pub fn csr_to_file<'py>(
     f_path_cells: PathBuf,
     data: PyReadonlyArray1<'py, u32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u64>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     qc_params: &Bound<'py, PyAny>,
     verbose: usize,
@@ -351,7 +351,7 @@ pub fn csr_to_file<'py>(
     let csr = CompressedSparseData2::<u32>::new_csr(
         data.c_slice()?,
         indices.c_slice()?,
-        indptr.c_slice()?,
+        &indptr_in(&indptr)?,
         None,
         shape,
     );
@@ -1343,7 +1343,7 @@ pub fn write_tenx(
     version: &str,
     data: PyReadonlyArray1<'_, u32>,
     indices: PyReadonlyArray1<'_, u32>,
-    indptr: PyReadonlyArray1<'_, u64>,
+    indptr: PyReadonlyArray1<'_, i64>,
     shape: (usize, usize),
     barcodes: Vec<String>,
     ids: Vec<String>,
@@ -1359,7 +1359,7 @@ pub fn write_tenx(
     let counts = CompressedSparseData2::<u32>::new_csr(
         data.c_slice()?,
         indices.c_slice()?,
-        indptr.c_slice()?,
+        &indptr_in(&indptr)?,
         None,
         shape,
     );

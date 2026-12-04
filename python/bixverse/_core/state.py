@@ -240,7 +240,7 @@ class CsrMatrix:
     Attributes:
         data: `float32` values.
         indices: `uint32` column indices.
-        indptr: `uint32` or `uint64` row pointers of length `shape[0] + 1`.
+        indptr: `int64` (or `uint32` / `uint64`) row pointers of length `shape[0] + 1`.
         shape: `(n_rows, n_cols)`.
     """
 
@@ -261,7 +261,9 @@ class CsrMatrix:
         """
         _check_array(self.data, "data", dtypes=(np.float32,), ndim=1)
         _check_array(self.indices, "indices", dtypes=(np.uint32,), ndim=1)
-        _check_array(self.indptr, "indptr", dtypes=(np.uint32, np.uint64), ndim=1)
+        _check_array(
+            self.indptr, "indptr", dtypes=(np.int64, np.uint32, np.uint64), ndim=1
+        )
         if len(self.indptr) != self.shape[0] + 1:
             raise ValueError("indptr must have shape[0] + 1 entries")
         if not len(self.data) == len(self.indices) == int(self.indptr[-1]):
