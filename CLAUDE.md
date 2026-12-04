@@ -68,7 +68,7 @@ cargo test -p bixverse-core
 cargo test -p bixverse-methods --features dge
 cargo test -p bixverse-sc-data --features hdf5-static
 cargo test -p bixverse-sc-export --features zarr,hdf5-static
-cargo test -p bixverse-sc --features multi-modal
+cargo test -p bixverse-sc --features multi-modal,cnv
 cargo test -p bixverse-rs --features single-cell,multi-modal               # no HDF5
 cargo test -p bixverse-rs --features single-cell,multi-modal,hdf5-static
 cargo test -p bixverse-atac --features hdf5-static
