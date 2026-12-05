@@ -131,4 +131,5 @@ Worked through in [Single-cell data I/O in bixverse](../vignettes/single_cell_io
         - download_cd34_data
         - download_marrow_cd34
         - download_dialogue_uc
+        - download_ahern_covid
         - download_thymus_ageing

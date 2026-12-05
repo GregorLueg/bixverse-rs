@@ -21,7 +21,7 @@ use numpy::IntoPyArray;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-use crate::convert::{f64_array, flat_array, from_py, mat_array, mat_f64, u32_array};
+use crate::convert::{f64_array, flat_array, from_py, indptr_out, mat_array, mat_f64, u32_array};
 use crate::error::BvErr;
 
 ///////////
@@ -151,7 +151,7 @@ pub fn bbknn_out<'py>(
 
     let idx: Vec<u32> = idx.into_iter().flatten().map(|j| j as u32).collect();
     let dist: Vec<f32> = dist.into_iter().flatten().collect();
-    let mut indptr: Vec<u32> = Vec::with_capacity(n + 1);
+    let mut indptr: Vec<i64> = Vec::with_capacity(n + 1);
     let mut cols: Vec<u32> = Vec::new();
     let mut data: Vec<f32> = Vec::new();
     indptr.push(0);
@@ -159,7 +159,7 @@ pub fn bbknn_out<'py>(
         let (nbrs, ws) = graph.get_neighbours_raw(i);
         cols.extend_from_slice(nbrs);
         data.extend_from_slice(ws);
-        indptr.push(cols.len() as u32);
+        indptr.push(cols.len() as i64);
     }
     Ok((
         flat_array(py, idx, n, k)?,
@@ -280,7 +280,7 @@ pub fn metacells_dict<'py>(py: Python<'py>, res: MetaCellsRes) -> PyResult<Bound
     let agg = res.aggregated;
     let raw: Vec<f32> = agg.data.iter().map(|&x| x as f32).collect();
     d.set_item("metacells", metacells)?;
-    d.set_item("indptr", agg.indptr.into_pyarray(py))?;
+    d.set_item("indptr", indptr_out(py, agg.indptr))?;
     d.set_item("indices", agg.indices.into_pyarray(py))?;
     d.set_item("raw", raw.into_pyarray(py))?;
     d.set_item(

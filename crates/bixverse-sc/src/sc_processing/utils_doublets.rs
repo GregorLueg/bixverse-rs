@@ -806,6 +806,16 @@ pub fn dispatch_knn(
             seed,
             verbose,
         ),
+        KnnSearch::Pipnn => generate_knn_pipnn(
+            embd,
+            &knn_params.ann_dist,
+            k,
+            knn_params.pipnn_r,
+            knn_params.pipnn_ef_search,
+            seed,
+            false,
+            verbose,
+        ),
         KnnSearch::Exhaustive => generate_knn_exhaustive(embd, &knn_params.ann_dist, k, verbose),
         KnnSearch::Ivf => generate_knn_ivf(
             embd,

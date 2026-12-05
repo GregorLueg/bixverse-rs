@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   test:
-    uses: GregorLueg/personal-actions/.github/workflows/rust-workspace-test.yml@v1
+    uses: bixverse/actions/.github/workflows/rust-workspace-test.yml@v1
     with:
       # No R on this lane: only bixverse-r links libR.
       cpu-runs: |
@@ -32,7 +32,7 @@ jobs:
         -p bixverse-methods --features dge
         -p bixverse-sc-data --features hdf5-static
         -p bixverse-sc-export --features zarr,hdf5-static
-        -p bixverse-sc --features multi-modal
+        -p bixverse-sc --features multi-modal,cnv
         -p bixverse-rs --features single-cell,multi-modal
         -p bixverse-rs --features single-cell,multi-modal,hdf5-static
         -p bixverse-atac --features hdf5-static

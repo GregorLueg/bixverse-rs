@@ -443,6 +443,50 @@ sc.add_obs(
 - `run_magic` requires `features`. Do not feed the MAGIC layer to correlation
   methods; smoothing inflates gene-gene correlation.
 
+## Sample-level trajectories (scSLIDE)
+
+One vector per sample: counts of each sample's cells around leverage-sampled
+landmark cells, under a WNN over the PCA and a PLS fitted against a
+sample-level phenotype; then a diffusion map over the samples. Takes
+`SingleCells` or `SingleCellsSubset` (not `MetaCells`); needs HVGs and a PCA,
+not the kNN.
+
+```python
+bv.pp.find_hvg(sc, hvg_no=2000)
+bv.pp.calculate_pca(sc, no_pcs=50)
+res = bv.traj.run_scslide(
+    sc,
+    "donor",
+    "disease",
+    cell_type_col="cell_type",
+    scslide_params=bv.traj.ScSlideParams(n_folds=5),
+)
+dm = bv.traj.sample_diffusion_map(res, dm_params=bv.traj.SampleDmParams(k=10))
+dm.dcs  # sample, phenotype columns, DC_1 ... DC_10
+```
+
+- The phenotype must be constant within a sample. Numeric columns enter as
+  they are, anything else one-hot over all levels. Several columns are fine.
+- The PLS sees the phenotype, so in-sample (`n_folds=1`, Seurat's behaviour) a
+  component that tracks the phenotype is partly by construction. `n_folds > 1`
+  embeds each fold of samples with a model fitted without it.
+- Worth it with roughly 20+ samples. For a test of the phenotype itself use
+  pseudobulk DE or Milo.
+- `res.counts` is landmarks x samples; `res.landmark_labels` names each
+  landmark's cell type when `cell_type_col` is given.
+- `SampleDmParams.k` must stay below the number of samples and `n_dcs` below
+  the number minus one; both are lowered with a warning. The residuals are
+  scaled per landmark as Seurat's `ScaleData` does (clip at `scale_max`).
+  Components agree with Seurat's destiny run up to sign and scale, not exactly
+  (cosine distance, adaptive `k`-neighbour kernel).
+- Own embeddings (Azimuth-style reference mapping, Harmony, a PLS fitted
+  elsewhere): `bv.traj.scslide_landmark_counts(sc, "donor", landmark_ids,
+  embd_one="harmony", embd_two=array)` does only the WNN and the counting.
+  Embeddings are cached names or `(kept cells, d)` arrays; landmarks are cell
+  ids. Its result goes into `sample_diffusion_map` as well.
+- Trajectory DE: join `dm.dcs` onto the pseudobulk design and test the DC as a
+  numeric covariate with `bv.de` (edgeR QL, not glmGamPoi).
+
 ## Bonsai trees
 
 A tree with every cell as a leaf, on Sanity posterior log fold changes of the
@@ -461,6 +505,34 @@ bv.trees.set_bonsai_embedding(sc, tree)  # sc.cache.embeddings["bonsai"]
 - `tree.nodes` is 0-based, leaves first; `relayout_bonsai` renumbers internal
   nodes only.
 - For large data run it on `MetaCells`; each meta cell is a leaf.
+
+## Copy number inference
+
+numbat's expression path over the store: smoothed log-ratios against normal
+reference cells, HMMs on pseudobulks, consensus segments, per-cell posteriors
+and a tumour/normal call. Needs raw counts and gene loci; no HVGs, PCA or kNN.
+
+```python
+res = bv.cnv.infer_cnv(
+    sc,
+    reference_key="cell_type",
+    reference_groups=["T cell", "myeloid", "fibroblast"],
+    gtf="gencode.v44.annotation.gtf.gz",
+)
+res.segments.filter(pl.col("state_post") != "neu")
+sc.obs(cols=["cnv_p_tumour", "cnv_clone"], filtered=True)
+```
+
+- Takes `SingleCells` only. Writes `cnv_reference`, `cnv_leaf`,
+  `cnv_p_tumour` and `cnv_clone` to obs, null for cells it dropped.
+- `reference_groups` is a list, even for one label. Give several normal cell
+  types and keep `pool_reference=False`: each cell is compared against the
+  profile it correlates best with. Pooled, lineage genes read as events.
+- Loci: `gtf=` (matched on `gene_id` with Ensembl versions ignored, or
+  `match_on="gene_name"`), or `genes=` with `gene_id`, `chrom`, `start`, `end`
+  (0-based, end exclusive). Genes off chromosomes 1 to 22 are dropped.
+- No non-neutral segment: a warning, empty `log_odds` and NaN `p_tumour`.
+- `CnvParams.block_cells` bounds the counts in memory; defaults are numbat's.
 
 ## Meta cells
 

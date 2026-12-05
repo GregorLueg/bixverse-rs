@@ -1,6 +1,6 @@
 # bixverse-sc-export
 
-Writes a [`bixverse-rs`](https://github.com/GregorLueg/bixverse-rs) single cell
+Writes a [`bixverse-rs`](https://github.com/bixverse/bixverse-rs) single cell
 store to h5ad or AnnData Zarr, through
 [`scx-core`](https://crates.io/crates/scx-core).
 

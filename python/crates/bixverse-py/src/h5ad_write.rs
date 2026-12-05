@@ -17,7 +17,7 @@ use bixverse_sc_export::ad_export::{
 };
 use bixverse_sc_export::errors::ExportErrors;
 use numpy::{PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
-use py_common::convert::{CSlice, index_vec, path_str};
+use py_common::convert::{CSlice, index_vec, indptr_in, path_str};
 use py_common::error::{BixverseError, BvErr};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -326,13 +326,13 @@ pub fn write_h5ad(
     h5_path: PathBuf,
     data: PyReadonlyArray1<'_, f32>,
     indices: PyReadonlyArray1<'_, u32>,
-    indptr: PyReadonlyArray1<'_, u64>,
+    indptr: PyReadonlyArray1<'_, i64>,
     obs_index: Vec<String>,
     obs: Vec<(String, String, Bound<'_, PyAny>)>,
     var_index: Vec<String>,
     var: Vec<(String, String, Bound<'_, PyAny>)>,
 ) -> PyResult<()> {
-    let (data, indices, indptr) = (data.to_vec()?, indices.to_vec()?, indptr.to_vec()?);
+    let (data, indices, indptr) = (data.to_vec()?, indices.to_vec()?, indptr_in(&indptr)?);
     let parts = AdParts {
         obs: ObsTable {
             index: obs_index,

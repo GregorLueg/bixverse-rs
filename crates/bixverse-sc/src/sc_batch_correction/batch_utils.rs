@@ -219,7 +219,24 @@ pub fn batch_knn_search(
                 seed,
                 ann_verbosity,
             )?;
-            query_nndescent_index(query, &index, k, params.ef_budget, true, ann_verbosity)?
+            query_nndescent_index(query, &index, k, params.epsilon, true, ann_verbosity)?
+        }
+        KnnSearch::Pipnn => {
+            let index = build_pipnn_index(
+                reference,
+                Some(pipnn_params(params.pipnn_r)),
+                &params.ann_dist,
+                seed,
+                ann_verbosity,
+            )?;
+            query_pipnn_index(
+                query,
+                &index,
+                k,
+                Some(params.pipnn_ef_search),
+                true,
+                ann_verbosity,
+            )?
         }
         KnnSearch::Exhaustive => {
             let index = build_exhaustive_index(reference, &params.ann_dist, ann_verbosity);
@@ -375,5 +392,113 @@ mod tests_batch_utils {
                 .sqrt();
             assert_relative_eq!(norm, 1.0, epsilon = 1e-5);
         }
+    }
+
+    /// PiPNN and NNDescent answer a cross-query by searching an index: rows are
+    /// reference-local, `k` long and agree with the exhaustive search. A wider
+    /// PiPNN beam has to raise recall, so `pipnn_ef_search` reaches the query.
+    #[test]
+    fn test_batch_knn_search_cross_query_methods() {
+        use rand::rngs::StdRng;
+        use rand::{Rng, SeedableRng};
+        let (n_ref, n_query, dim, k) = (800usize, 200usize, 12usize, 10usize);
+        // five clusters of uniform noise, four units apart on every axis
+        let mut rng = StdRng::seed_from_u64(5);
+        let mut point = |i: usize| -> f32 { rng.random::<f32>() + (i % 5) as f32 * 4.0 };
+        let reference = Mat::<f32>::from_fn(n_ref, dim, |i, _| point(i));
+        let query = Mat::<f32>::from_fn(n_query, dim, |i, _| point(i));
+
+        let exact = KnnParams {
+            knn_method: "exhaustive".to_string(),
+            ..Default::default()
+        };
+        let (truth, truth_d) =
+            batch_knn_search(query.as_ref(), reference.as_ref(), k, &exact, 42, 0).unwrap();
+
+        // a PiPNN beam of k against a wide one shows the beam reaches the query
+        let mut recalls = Vec::new();
+        for (method, ef, epsilon) in [
+            ("pipnn", k, None),
+            ("pipnn", 128, None),
+            ("nndescent", 64, None),
+        ] {
+            let params = KnnParams {
+                knn_method: method.to_string(),
+                pipnn_ef_search: ef,
+                epsilon,
+                ..Default::default()
+            };
+            let (got, got_d) =
+                batch_knn_search(query.as_ref(), reference.as_ref(), k, &params, 42, 0).unwrap();
+
+            let mut hits = 0usize;
+            for (i, row) in got.iter().enumerate() {
+                assert_eq!(row.len(), k, "{method}: row {i}");
+                assert!(row.iter().all(|&j| j < n_ref), "{method}: row {i}");
+                for (c, nb) in row.iter().enumerate() {
+                    if let Some(p) = truth[i].iter().position(|t| t == nb) {
+                        hits += 1;
+                        assert!(
+                            (got_d[i][c] - truth_d[i][p]).abs() < 1e-4,
+                            "{method}: row {i}"
+                        );
+                    }
+                }
+            }
+            let recall = hits as f32 / (n_query * k) as f32;
+            recalls.push(recall);
+        }
+        assert!(
+            recalls[1] > recalls[0],
+            "PiPNN recall did not grow with the beam: {recalls:?}"
+        );
+        assert!(
+            recalls[1] > 0.95,
+            "PiPNN cross-query recall {:.4}",
+            recalls[1]
+        );
+        assert!(
+            recalls[2] > 0.95,
+            "NNDescent cross-query recall {:.4}",
+            recalls[2]
+        );
+    }
+
+    /// `epsilon` reaches the NN-Descent query: on uniform 32-dimensional data
+    /// an unrelaxed walk stops early and a relaxed one recovers recall.
+    #[test]
+    fn test_nndescent_epsilon_reaches_the_query() {
+        use rand::rngs::StdRng;
+        use rand::{Rng, SeedableRng};
+        let (n_ref, n_query, dim, k) = (2_000usize, 200usize, 32usize, 15usize);
+        let mut rng = StdRng::seed_from_u64(11);
+        let reference = Mat::<f32>::from_fn(n_ref, dim, |_, _| rng.random::<f32>());
+        let query = Mat::<f32>::from_fn(n_query, dim, |_, _| rng.random::<f32>());
+        let exact = KnnParams {
+            knn_method: "exhaustive".to_string(),
+            ..Default::default()
+        };
+        let (truth, _) =
+            batch_knn_search(query.as_ref(), reference.as_ref(), k, &exact, 42, 0).unwrap();
+        let recall_at = |epsilon: f32| {
+            let params = KnnParams {
+                knn_method: "nndescent".to_string(),
+                epsilon: Some(epsilon),
+                ..Default::default()
+            };
+            let (got, _) =
+                batch_knn_search(query.as_ref(), reference.as_ref(), k, &params, 42, 0).unwrap();
+            let hits: usize = got
+                .iter()
+                .zip(&truth)
+                .map(|(g, t)| g.iter().filter(|x| t.contains(x)).count())
+                .sum();
+            hits as f32 / (n_query * k) as f32
+        };
+        let (tight, loose) = (recall_at(0.0), recall_at(1.0));
+        assert!(
+            tight < loose,
+            "epsilon 0: {tight:.4}, epsilon 1: {loose:.4}"
+        );
     }
 }

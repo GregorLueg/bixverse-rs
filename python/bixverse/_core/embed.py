@@ -46,6 +46,7 @@ def _nn_defaults() -> mf.NeighbourParams:
         ef_search=100,
         delta=0.001,
         bt_budget=0.1,
+        pipnn_ef_search=64,
     )
 
 

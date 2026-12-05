@@ -663,7 +663,7 @@ def adt_counts_csr(
     )
     mat = (adt.raw_counts if layer == "raw" else adt.norm_counts)[np.ix_(rows, cols)]
     nz_r, nz_c = np.nonzero(mat)
-    indptr = np.zeros(mat.shape[0] + 1, dtype=np.uint32)
+    indptr = np.zeros(mat.shape[0] + 1, dtype=np.int64)
     np.cumsum(np.bincount(nz_r, minlength=mat.shape[0]), out=indptr[1:])
     return Counts(
         matrix=CsrMatrix(

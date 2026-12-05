@@ -37,7 +37,7 @@ const MAX_R_COUNT: f64 = 9_007_199_254_740_992.0;
 /// Largest index R's own sparse matrices can hold.
 ///
 /// `dgCMatrix` stores `i` and `p` as INTSXP, so R cannot represent a pointer at
-/// or above `2^31 - 1` whatever this crate's `u32` buffers manage. Truncating
+/// or above `2^31 - 1` whatever this crate's `u32` / `u64` buffers manage. Truncating
 /// silently hands R negative column pointers, so the writer refuses instead.
 const MAX_R_SPARSE_INDEX: u32 = i32::MAX as u32;
 
@@ -82,7 +82,7 @@ const TRANSPOSE_TILE: usize = 8;
 ///
 /// Nothing on success, or an error naming the violated invariant.
 fn validate_sparse_layout(
-    indptr: &[u32],
+    indptr: &[u64],
     indices: &[u32],
     nnz: usize,
     shape: (usize, usize),
@@ -107,7 +107,7 @@ fn validate_sparse_layout(
         return Err(RErrors::RListParse("indptr must be non-decreasing"));
     }
     // `indptr` is non-empty here: `major + 1 >= 1`.
-    if indptr[indptr.len() - 1] != nnz as u32 {
+    if indptr[indptr.len() - 1] != nnz as u64 {
         return Err(RErrors::RListParse(
             "the last indptr entry must equal the number of stored values",
         ));
@@ -1043,7 +1043,8 @@ where
     Ok(buffer)
 }
 
-/// Narrow a `u32` index buffer into a fresh R integer vector.
+/// Narrow an `indptr` (`u64`) or `indices` (`u32`) buffer into a fresh R
+/// integer vector.
 ///
 /// Fuses the bounds check into the cast and writes straight into R memory.
 ///
@@ -1056,13 +1057,17 @@ where
 ///
 /// The R integer vector, or an error when any entry is past
 /// [MAX_R_SPARSE_INDEX].
-fn index_buffer_to_r(buffer: &[u32], message: &'static str) -> Result<Robj, RErrors> {
+fn index_buffer_to_r<X>(buffer: &[X], message: &'static str) -> Result<Robj, RErrors>
+where
+    X: Copy + Sync + Into<u64>,
+{
     let mut out = alloc_r_vector(Rtype::Integers, buffer.len());
     try_map_into(
         out.as_integer_slice_mut().expect("allocated as integers"),
         buffer,
         |x| {
-            if x > MAX_R_SPARSE_INDEX {
+            let x: u64 = x.into();
+            if x > MAX_R_SPARSE_INDEX as u64 {
                 return Err(RErrors::RListParse(message));
             }
             Ok(x as i32)
@@ -1132,7 +1137,7 @@ where
 
     // `indptr` addresses positions in `data`, so it may equal nnz but not exceed
     // it; `indices` addresses the minor axis, whichever that is for this layout.
-    let indptr: Vec<u32> = r_index_buffer(
+    let indptr: Vec<u64> = r_index_buffer(
         r_data.get("indptr"),
         data.len() + 1,
         "indptr missing or not integer",
@@ -1256,7 +1261,7 @@ mod tests {
     #[test]
     fn test_validate_sparse_layout_accepts_a_sound_csr() {
         // 3x4 CSR with two entries in row 0 and one in row 2.
-        let indptr = [0u32, 2, 2, 3];
+        let indptr = [0u64, 2, 2, 3];
         let indices = [1u32, 3, 0];
 
         assert!(
@@ -1270,7 +1275,7 @@ mod tests {
     fn test_validate_sparse_layout_reads_csc_the_other_way_round() {
         // The same buffers describe a 4x3 CSC: the major axis is the column
         // count and the indices are row indices.
-        let indptr = [0u32, 2, 2, 3];
+        let indptr = [0u64, 2, 2, 3];
         let indices = [1u32, 3, 0];
 
         assert!(
@@ -1291,7 +1296,7 @@ mod tests {
         // indices and data disagree.
         assert!(
             validate_sparse_layout(
-                &[0u32, 2],
+                &[0u64, 2],
                 &[0u32, 1],
                 1,
                 (1, 2),
@@ -1301,14 +1306,14 @@ mod tests {
         );
         // indptr the wrong length for the row count.
         assert!(
-            validate_sparse_layout(&[0u32, 1], &[0u32], 1, (3, 2), CompressedSparseFormat::Csr)
+            validate_sparse_layout(&[0u64, 1], &[0u32], 1, (3, 2), CompressedSparseFormat::Csr)
                 .is_err()
         );
         // Non-monotonic pointers: the Rust range comes out empty and the row is
         // silently skipped.
         assert!(
             validate_sparse_layout(
-                &[0u32, 5, 2, 7],
+                &[0u64, 5, 2, 7],
                 &[0u32; 7],
                 7,
                 (3, 3),
@@ -1319,7 +1324,7 @@ mod tests {
         // The last pointer must account for every stored value.
         assert!(
             validate_sparse_layout(
-                &[0u32, 1, 1],
+                &[0u64, 1, 1],
                 &[0u32, 1],
                 2,
                 (2, 2),
@@ -1333,7 +1338,7 @@ mod tests {
     #[test]
     fn test_validate_sparse_layout_accepts_an_empty_matrix() {
         assert!(
-            validate_sparse_layout(&[0u32], &[], 0, (0, 0), CompressedSparseFormat::Csr).is_ok()
+            validate_sparse_layout(&[0u64], &[], 0, (0, 0), CompressedSparseFormat::Csr).is_ok()
         );
     }
 }

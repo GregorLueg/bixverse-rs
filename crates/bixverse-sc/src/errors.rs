@@ -16,6 +16,11 @@ pub enum ScErrors {
     #[error("Error from the edge-rs crate: {0}")]
     EdgeRsError(#[from] edge_rs::errors::EdgeErrors),
 
+    /// Propagates an error from `manifolds-rs`.
+    #[cfg(feature = "multi-modal")]
+    #[error("Error from the manifolds-rs crate: {0}")]
+    ManifoldsRsError(#[from] manifolds_rs::errors::ManifoldsError),
+
     // -- lower crates --
     /// Propagates an error from `bixverse-core`.
     #[error(transparent)]
@@ -40,6 +45,12 @@ pub enum ScErrors {
     #[cfg(feature = "bonsai")]
     #[error("Error from the sanity-sc-rs crate: {0}")]
     SanityRsError(#[from] bonsai_rs::sanity_sc_rs::errors::SanityErrors),
+
+    // -- cnv-sc-rs --
+    /// Propagates an error from `cnv-sc-rs`.
+    #[cfg(feature = "cnv")]
+    #[error("Error from the cnv-sc-rs crate: {0}")]
+    CnvRsError(#[from] cnv_sc_rs::errors::CnvErrors),
 
     /// Most of the supplied kNN indices point outside the cell set
     ///

@@ -6,7 +6,7 @@ Every public entry point, grouped by module. Generated from each module's
 Grep this file to check whether a function exists before calling it, then
 `help(bv.<module>.<name>)` or `inspect.signature()` for how to call it.
 
-Version: 0.4.2.
+Version: 0.5.0.
 
 ## bv
 
@@ -49,6 +49,7 @@ Getting counts into an experiment directory, and back out.
 - `TenxH5Meta`: Layout and dimensions of a 10x h5 file, as `get_tenx_h5_metadata()`.
 - `archive_sc_exp`: Archive the counts for cold storage.
 - `detect_raw_count_slot`: Detect which slot of an h5ad file or Zarr store holds raw integer counts.
+- `download_ahern_covid`: The 104k cell PBMC subset of Ahern et al. (Cell, 2022) used by scSLIDE.
 - `download_cd34_data`: The CD34 data set of the SEACells paper.
 - `download_demuxlet_pbmc`: PBMCs with demuxlet doublet calls, for doublet detection.
 - `download_dialogue_uc`: The ulcerative colitis subset of the DIALOGUE paper.
@@ -328,14 +329,22 @@ DIALOGUE: multicellular programmes, genes that are cell type specific but whose
 
 ## bv.traj
 
-Palantir pseudotime, PAGA graph abstraction and gene trends.
+Palantir pseudotime, PAGA, gene trends and scSLIDE sample trajectories.
 
 - `GeneTrendsRes`: Gene trends along the Palantir branches.
 - `PagaRes`: A PAGA graph abstraction.
 - `PalantirRes`: A Palantir run.
+- `SampleDiffusionRes`: Sample coordinates from scSLIDE's landmark densities.
+- `SampleDmParams`: Wrapper function for the sample diffusion map parameters
+- `ScSlideCountsRes`: Landmark densities from embeddings you supplied.
+- `ScSlideParams`: Wrapper function for the scSLIDE parameters
+- `ScSlideRes`: Landmark densities of scSLIDE.
 - `run_gene_trends`: Gene trends over the Palantir pseudotime.
 - `run_paga`: PAGA graph abstraction of the cached kNN graph.
 - `run_palantir`: Palantir trajectory inference over the cached kNN graph.
+- `run_scslide`: Landmark x sample densities, scSLIDE's first half.
+- `sample_diffusion_map`: Sample coordinates from the landmark densities, scSLIDE's second half.
+- `scslide_landmark_counts`: Landmark x sample densities from two embeddings you already have.
 
 ## bv.trees
 
@@ -345,6 +354,14 @@ Bonsai trees over cells or meta cells.
 - `bonsai`: A Bonsai tree over the cells.
 - `relayout_bonsai`: The tree laid out again without searching.
 - `set_bonsai_embedding`: Store the leaf coordinates as an embedding.
+
+## bv.cnv
+
+Copy number inference from expression.
+
+- `LOG_ODDS_COLUMNS`
+- `CnvResult`: Output of `infer_cnv`.
+- `infer_cnv`: Copy number inference from expression against normal reference cells.
 
 ## bv.metacells
 
@@ -492,6 +509,7 @@ Parameter bundles for the single cell suite.
 - `CellphonedbParams`: Parameters for the CellPhoneDB analysis
 - `CellsweepParams`: Default parameters for CellSweep denoising
 - `CistargetParams`: Wrapper function to CisTarget parameters
+- `CnvParams`: Wrapper function for the copy number inference parameters
 - `DialogueHlmParams`: Wrapper function for the DIALOGUE mixed model parameters
 - `DialoguePmdParams`: Wrapper function for the DIALOGUE decomposition parameters
 - `DialogueRefineParams`: Wrapper function for the DIALOGUE refinement parameters
@@ -526,6 +544,8 @@ Parameter bundles for the single cell suite.
 - `PalantirParams`: Wrapper function for Palantir parameters
 - `PcaDefaults`: Helper function to generate default parameters for PCA
 - `PcaParams`: Wrapper for PCA specifically designed for single cells
+- `SampleDmParams`: Wrapper function for the sample diffusion map parameters
+- `ScSlideParams`: Wrapper function for the scSLIDE parameters
 - `ScdblfinderParams`: Wrapper function for scDblFinder doublet detection parameters
 - `ScenicBinariseParams`: Wrapper function for parameters for the SCENIC binarisation
 - `ScenicExtraTreesDefaults`: Default parameters for the SCENIC ExtraTrees regression learner

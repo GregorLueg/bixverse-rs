@@ -602,10 +602,10 @@ mod tests {
     use super::*;
 
     /// Dense row-major to CSC.
-    fn dense_to_csc(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+    fn dense_to_csc(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for j in 0..m {
             for i in 0..n {
                 let v = a[i * m + j];
@@ -614,7 +614,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         (values, indices, indptr)
     }

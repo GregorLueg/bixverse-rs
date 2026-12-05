@@ -801,7 +801,7 @@ where
         }
     };
     // keep the layer in use and drop the other; rows get sorted in place below
-    let (mut values, mut indices, indptr): (Vec<T>, Vec<u32>, Vec<u32>) = {
+    let (mut values, mut indices, indptr): (Vec<T>, Vec<u32>, Vec<u64>) = {
         let CompressedSparseData2 {
             data,
             data_2,
@@ -1255,7 +1255,7 @@ mod tests {
             }
         });
 
-        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u32]);
+        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u64]);
         for j in 0..m {
             for i in 0..n {
                 if dense[(i, j)] != 0.0 {
@@ -1263,7 +1263,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         let means: Vec<f64> = (0..m)
@@ -1323,7 +1323,7 @@ mod tests {
             }
         });
 
-        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u32]);
+        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u64]);
         for j in 0..m {
             for i in 0..n {
                 if dense[(i, j)] != 0.0 {
@@ -1331,7 +1331,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         let offsets: Vec<f64> = (0..n).map(|i| 0.1 * i as f64).collect();

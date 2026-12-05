@@ -18,7 +18,7 @@ use hdf5::types::VarLenUnicode;
 /// * `path` - Where to write
 fn write_multiome_h5(path: &std::path::Path) {
     // cells x features CSR; features G1, G2, P1, P2, P3
-    let indptr = [0u32, 3, 5, 8, 9];
+    let indptr = [0u64, 3, 5, 8, 9];
     let indices = [0u32, 2, 4, 1, 3, 2, 3, 4, 0];
     let data = [3u32, 1, 2, 1, 4, 1, 1, 1, 1];
     let counts = CompressedSparseData2::<u32>::new_csr(&data, &indices, &indptr, None, (4, 5));

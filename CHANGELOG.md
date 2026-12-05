@@ -1,5 +1,51 @@
 # News
 
+## 0.14.0
+
+scSLIDE sample trajectories, the PiPNN kNN index and copy number inference
+over the store (cnv-sc-rs 0.2.0). ann-search-rs 0.14.0, manifolds-rs 0.11.0
+and bonsai-rs 0.5.0. Results can differ at the same seed for NN-Descent
+cross-queries (BBKNN, Symphony, fastMNN, Seurat anchors), `"cagra"` on wgpu
+and MLX, and the Bonsai start tree above 4,096 cells. Everything else is
+unchanged, including the `"nndescent"` self-kNN.
+
+### Breaking
+
+- `ScErrors` gains `ManifoldsRsError` (feature `multi-modal`) and
+  `CnvRsError` (feature `cnv`).
+- `CompressedSparseData2::indptr`, `CsrBatch::indptr` and the GPU sparse
+  constructors are `u64`, so matrices past `u32::MAX` values no longer
+  overflow. Old serialised blobs still decode. Needs edge-rs 0.5.0.
+- GPU paths error with `IndptrExceedsU32` (new on `SparseErrors` and
+  `CoreErrors`) past `u32::MAX` values; MLX refuses past `i32::MAX`.
+- `CompressedSparseData2::validate` refuses an `indptr` that does not start
+  at 0.
+- `KnnParams::ef_budget` is now `epsilon: Option<f32>`, the NN-Descent query's
+  search bound relaxation (R list key `epsilon`).
+- `KnnParams` gains `pipnn_r` and `pipnn_ef_search`, `KnnParamsGpu` gains
+  `pipnn_r`, and `KnnSearch` / `KnnSearchGpu` gain a PiPNN variant.
+- `CellChunkIndex` is now `StoreChunkIndex`, since it indexes gene stores too.
+- `generate_knn_nndescent` is gone. `generate_knn_nndescent_graph` covers the
+  self-kNN; for the index plus self-query call `ann-search-rs`'s
+  `build_nndescent_index` and `query_nndescent_self` directly.
+
+### Features
+
+- `core::math::pls`: kernel PLS regression (`kernel_pls`, `PlsFit`).
+- `sc_processing::sketch`: Seurat's leverage score sketch (`leverage_scores`,
+  `LeverageParams`).
+- `multi_modal::wnn::compute_wnn_query`: WNN of query cells against a
+  reference at fixed modality weights.
+- `sc_analysis::scslide` (feature `multi-modal`): `run_scslide`,
+  `landmark_counts` and `sample_diffusion_map`, with optional cross-fitted PLS
+  over donor folds.
+- `"pipnn"` kNN method on the CPU, wgpu and MLX, self-kNN and cross-query
+  (`pipnn_r`, `pipnn_ef_search`).
+- `sc_analysis::cnv` (feature `cnv`): numbat's expression-only copy number
+  inference through cnv-sc-rs, streamed off the cell-major file.
+- `store::chunk_index`: `StoreChunkIndex` also decodes v5 gene stores
+  (`decode_genes()`, `decode_gene_chunks()`).
+
 ## 0.13.0
 
 SEACells reports its errors instead of panicking. Results are unchanged at the

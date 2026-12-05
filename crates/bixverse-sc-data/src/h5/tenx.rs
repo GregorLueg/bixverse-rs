@@ -699,7 +699,11 @@ fn write_vlen_strings(group: &Group, name: &str, xs: &[String]) -> Result<(), Sc
 /// ### Returns
 ///
 /// `Ok(())`, or [ScDataErrors::InvalidArgument] for a value beyond `i32`.
-fn write_i32(group: &Group, name: &str, xs: &[u32]) -> Result<(), ScDataErrors> {
+fn write_i32<X>(group: &Group, name: &str, xs: &[X]) -> Result<(), ScDataErrors>
+where
+    X: Copy + std::fmt::Display,
+    i32: TryFrom<X>,
+{
     let data = xs
         .iter()
         .map(|&x| {
@@ -830,7 +834,7 @@ mod tests {
                 }
             }
         }
-        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u32]);
+        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u64]);
         for row in &dense {
             for (g, &v) in row.iter().enumerate() {
                 if v > 0 {
@@ -838,7 +842,7 @@ mod tests {
                     indices.push(g as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         let counts = CompressedSparseData2::<u32>::new_csr(
             &data,

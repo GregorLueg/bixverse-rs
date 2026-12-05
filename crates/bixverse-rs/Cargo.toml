@@ -57,6 +57,9 @@ multi-modal = ["single-cell", "bixverse-sc/multi-modal"]
 ## Bonsai trees over single cell counts via `bonsai-rs`, with Sanity
 ## posteriors as the input (requires single-cell)
 bonsai = ["single-cell", "bixverse-sc/bonsai", "bixverse-sc-gpu?/bonsai"]
+## Expression-only copy number inference over the store via `cnv-sc-rs`
+## (requires single-cell)
+cnv = ["single-cell", "bixverse-sc/cnv"]
 ## GPU linear algebra and bulk methods via cubecl
 gpu = ["dep:bixverse-gpu"]
 ## GPU single cell methods (requires gpu and single-cell)

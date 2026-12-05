@@ -72,7 +72,7 @@ fn sklearn_corpus() -> CompressedSparseData2<f64> {
     let block = SKLEARN_N_TERMS / SKLEARN_K;
     let mut data = Vec::new();
     let mut indices = Vec::new();
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     for d in 0..SKLEARN_N_DOCS {
         let mut row = vec![0.0f64; SKLEARN_N_TERMS];
         let primary = d % SKLEARN_K;
@@ -93,7 +93,7 @@ fn sklearn_corpus() -> CompressedSparseData2<f64> {
                 indices.push(w as u32);
             }
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
     CompressedSparseData2::from_parts(
         data,

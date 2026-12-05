@@ -727,6 +727,10 @@ impl LocalMover for LeidenGpuMover<'_> {
             .iter()
             .map(|&k| (k * fx_scale).round() as u32)
             .collect();
+        let nnz = indptr.last().copied().unwrap_or(0) as u64;
+        if nnz > u32::MAX as u64 {
+            return Err(CoreErrors::from(SparseErrors::IndptrExceedsU32 { nnz }).into());
+        }
         let off: Vec<u32> = indptr.iter().map(|&o| o as u32).collect();
         let w: Vec<f32> = weights
             .iter()

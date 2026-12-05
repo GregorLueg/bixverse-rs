@@ -157,7 +157,7 @@ mod tests {
         let mut raw = Vec::new();
         let mut norm = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for g in 0..n_genes {
             for c in 0..n_cells {
                 let rate: f64 = (0..4).map(|r| a[c * 4 + r] * b[r * n_genes + g]).sum();
@@ -168,7 +168,7 @@ mod tests {
                     indices.push(c as u32);
                 }
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
         CompressedSparseData2::new_csc(&raw, &indices, &indptr, Some(&norm), (n_cells, n_genes))
     }

@@ -127,7 +127,7 @@ fn fingerprint(csr: &CompressedSparseData2<f32>) -> String {
     let vals = csr.data_2.as_ref().expect("norm layer");
     let idx_sum: u64 = csr.indices.par_iter().map(|&i| i as u64).sum();
     let val_sum: f64 = vals.par_iter().map(|&v| v as f64).sum();
-    let ptr_sum: u64 = csr.indptr.par_iter().map(|&p| p as u64).sum();
+    let ptr_sum: u64 = csr.indptr.par_iter().sum();
     format!(
         "{:?} {:?} nnz {} idx {} ptr {} val {:.6e}",
         csr.cs_type,

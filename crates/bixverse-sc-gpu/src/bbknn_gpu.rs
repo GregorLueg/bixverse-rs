@@ -469,7 +469,7 @@ mod tests {
 
         let (mat, batch_labels) = batched_data(400, 12, 2);
 
-        for method in ["ivf", "cagra"] {
+        for method in ["ivf", "cagra", "pipnn"] {
             let params = BbknnParamsGpu {
                 neighbours_within_batch: 3,
                 knn_params: KnnParamsGpu {

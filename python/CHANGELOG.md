@@ -3,6 +3,36 @@
 Versions here track the Python package, not the `bixverse-rs` crate. A wheel
 reports the crate it vendored as `bixverse.__core_version__`.
 
+## 0.5.0
+
+Builds against the `bixverse-rs` workspace at 0.14.0 (ann-search-rs 0.14.0,
+bonsai-rs 0.5.0). Results can differ at the same seed for NN-Descent
+cross-queries (BBKNN, Symphony, fastMNN, Seurat anchors), `"cagra"` in
+`bixverse_gpu` and the Bonsai start tree above 4,096 cells. The
+`"nndescent"` self-kNN is unchanged.
+
+**Breaking**
+
+- CSR row pointers (`indptr`) cross the Rust boundary as `int64` instead of
+  `uint32`, so matrices past `2^32` values work. `CsrMatrix` still takes
+  `uint32` and `uint64`, stores `int64` and refuses an `indptr` that does not
+  start at 0 or decreases.
+- `ef_budget` on every kNN parameter class is now `epsilon`, the NN-Descent
+  query's search bound relaxation.
+- The `embed` extra and `bixverse-gpu` need `manifolds-rs` 0.8.0.
+
+**Features**
+
+- `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map` (`ScSlideParams`,
+  `SampleDmParams`, also in `bv.params`): scSLIDE sample-level trajectories.
+  `bv.traj.scslide_landmark_counts` counts over two embeddings you supply.
+- `bv.io.download_ahern_covid` and the sample trajectories vignette.
+- `knn_method="pipnn"` (CPU and `bixverse_gpu`), with `pipnn_r` and
+  `pipnn_ef_search`; `bv.embed` and `bvg.embed` take `ann="pipnn"` /
+  `"pipnn_gpu"`.
+- `bv.cnv.infer_cnv` and `CnvParams`: copy number inference against labelled
+  normal reference cells, out of core, loci from a GTF or a frame.
+
 ## 0.4.2
 
 Builds against the `bixverse-rs` workspace at 0.13.0.

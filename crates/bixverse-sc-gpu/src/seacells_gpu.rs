@@ -586,7 +586,7 @@ mod tests {
     ) -> CompressedSparseData2<f32> {
         let mut data = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
 
         for _ in 0..n_rows {
             let mut cols: Vec<u32> = (0..n_cols as u32).collect();
@@ -615,7 +615,7 @@ mod tests {
             }
             indices.extend_from_slice(&cols);
             data.extend_from_slice(&vals);
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         CompressedSparseData2 {
@@ -872,8 +872,13 @@ mod tests {
         let mut saw_empty = false;
         for row in 0..k {
             let (start, end) = (t1.indptr[row], t1.indptr[row + 1]);
-            assert_eq!(seg[row * stride], start, "row {} start", row);
-            assert_eq!(seg[row * stride + wg as usize], end, "row {} end", row);
+            assert_eq!(seg[row * stride] as u64, start, "row {} start", row);
+            assert_eq!(
+                seg[row * stride + wg as usize] as u64,
+                end,
+                "row {} end",
+                row
+            );
 
             for t in 0..wg as usize {
                 let (lo, hi) = (seg[row * stride + t], seg[row * stride + t + 1]);

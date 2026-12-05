@@ -111,6 +111,19 @@ def test_exhaustive_knn_matches_cpu(sc):
 
 
 @mlx
+def test_pipnn_knn_tracks_cpu(sc):
+    want = graph.generate_knn(
+        sc, neighbours_params=NeighboursParams(knn_method="exhaustive")
+    )
+    got = bg.graph.generate_knn(
+        sc, knn_params=KnnGpuDefaults(knn_method="pipnn"), backend="mlx"
+    )
+    assert want is not None and got is not None
+    assert got.indices.shape == want.indices.shape
+    assert graph.calc_knn_metrics(want, got).final_recall >= 0.9
+
+
+@mlx
 def test_neighbours_write_the_cache(sc):
     bg.graph.find_neighbours(
         sc, knn_params=KnnGpuDefaults(knn_method="exhaustive"), backend="mlx"

@@ -29,7 +29,7 @@ use bixverse_sc::sc_processing::pca::SingleCellPcaParams;
 use bixverse_sc_data::store::reader::ParallelSparseReader;
 use numpy::{IntoPyArray, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use py_common::convert::CSlice;
-use py_common::convert::f64_array;
+use py_common::convert::{f64_array, indptr_in};
 use py_common::convert::{flat_array, from_py, index_vec, mat_array, mat_view};
 use py_common::error::BvErr;
 use pyo3::exceptions::PyValueError;
@@ -40,7 +40,7 @@ use pyo3::types::PyDict;
 type CsrParts<'py> = (
     PyReadonlyArray1<'py, f32>,
     PyReadonlyArray1<'py, u32>,
-    PyReadonlyArray1<'py, u32>,
+    PyReadonlyArray1<'py, i64>,
 );
 
 /////////////
@@ -324,7 +324,7 @@ pub fn sc_type_assign_cells<'py>(
             let adjacency = CompressedSparseData2::new_csr(
                 data.c_slice()?,
                 indices.c_slice()?,
-                indptr.c_slice()?,
+                &indptr_in(&indptr)?,
                 None,
                 (n, n),
             );

@@ -7,7 +7,7 @@ use thousands::Separable;
 pub use crate::core::math::MAD_SCALE;
 pub use crate::core::math::sparse::{
     CompressedSparseData2, CompressedSparseFormat, LanczosParams, SparseAxis, SparseFromDense,
-    parse_compressed_sparse_format,
+    indptr_to_u32, parse_compressed_sparse_format,
 };
 pub use crate::errors::*;
 pub use crate::utils::heap_structures::RevOrderedFloat;

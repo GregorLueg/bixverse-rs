@@ -221,13 +221,13 @@ fn rows_to_csr(
     let mut data = Vec::with_capacity(total_nnz);
     let mut indices = Vec::with_capacity(total_nnz);
     let mut indptr = Vec::with_capacity(rows.len() + 1);
-    indptr.push(0u32);
+    indptr.push(0u64);
     for row in rows {
         for (c, v) in row {
             indices.push(c);
             data.push(v);
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
     CompressedSparseData2 {
         data,

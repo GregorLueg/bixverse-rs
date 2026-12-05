@@ -607,7 +607,7 @@ pub fn find_weights(
         return Ok(CompressedSparseData2 {
             data: Vec::new(),
             indices: Vec::new(),
-            indptr: vec![0_u32; n_query + 1],
+            indptr: vec![0u64; n_query + 1],
             cs_type: CompressedSparseFormat::Csc,
             data_2: None,
             shape: (n_pairs, n_query),
@@ -681,14 +681,14 @@ pub fn find_weights(
     // Pack per-column entries into CSC.
     let mut data: Vec<f32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
-    let mut indptr: Vec<u32> = Vec::with_capacity(n_query + 1);
+    let mut indptr: Vec<u64> = Vec::with_capacity(n_query + 1);
     indptr.push(0);
     for col_entries in per_col.iter() {
         for &(row, v) in col_entries {
             indices.push(row);
             data.push(v);
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
 
     Ok(CompressedSparseData2 {

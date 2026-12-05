@@ -1696,9 +1696,12 @@ const CSR_BLOCK_RESERVE_FROM_BYTES: usize = 1 << 20;
 /// All batches append to one buffer per layer, so the buffers grow large
 /// enough to be mapped directly and are handed back whole on drop.
 struct CsrRowBlock<T> {
-    /// Per batch, row pointers into the buffers (absolute offsets), one more
-    /// than the block's rows.
+    /// Per batch, row pointers relative to that batch's base, one more than
+    /// the block's rows. Relative so they stay `u32` while the buffers grow
+    /// past `u32::MAX` entries; a batch is at most rows x [`CSR_GENE_BATCH`].
     ptrs: Vec<Vec<u32>>,
+    /// Per batch, where its entries start in the buffers.
+    bases: Vec<usize>,
     /// Raw counts, when requested.
     data: Option<Vec<T>>,
     /// Normalised counts, when requested.
@@ -1720,6 +1723,7 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
     fn new(layers: (bool, bool)) -> Self {
         Self {
             ptrs: Vec::new(),
+            bases: Vec::new(),
             data: layers.0.then(Vec::new),
             data_2: layers.1.then(Vec::new),
             indices: Vec::new(),
@@ -1763,6 +1767,11 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
     /// * `r0` / `r1` - Row range of the block
     /// * `c0` - Output column of the first gene in the batch
     /// * `n_batches` - Total gene batches
+    ///
+    /// ### Returns
+    ///
+    /// `Ok(())`, or [`SparseErrors::IndptrExceedsU32`] if this batch's share of
+    /// the block does not fit its `u32` row pointers.
     fn append(
         &mut self,
         csc: &CompressedSparseData2<T, f32>,
@@ -1770,7 +1779,7 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
         r1: u32,
         c0: u32,
         n_batches: usize,
-    ) {
+    ) -> Result<(), SparseErrors> {
         let rows = (r1 - r0) as usize;
         let spans: Vec<(usize, usize)> = csc
             .indptr
@@ -1785,8 +1794,15 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
             })
             .collect();
 
+        let batch_nnz: usize = spans.iter().map(|&(lo, hi)| hi - lo).sum();
+        if batch_nnz > u32::MAX as usize {
+            return Err(SparseErrors::IndptrExceedsU32 {
+                nnz: batch_nnz as u64,
+            });
+        }
+
+        let base = self.indices.len();
         let mut ptr = vec![0u32; rows + 1];
-        ptr[0] = self.indices.len() as u32;
         for &(lo, hi) in &spans {
             for &i in &csc.indices[lo..hi] {
                 ptr[(i - r0) as usize + 1] += 1;
@@ -1796,7 +1812,7 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
             ptr[j + 1] += ptr[j];
         }
 
-        let end = ptr[rows] as usize;
+        let end = base + ptr[rows] as usize;
         if self.ptrs.is_empty() {
             self.reserve_projected(end, n_batches);
         }
@@ -1812,7 +1828,7 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
         for (g, &(lo, hi)) in spans.iter().enumerate() {
             for k in lo..hi {
                 let c = &mut cursor[(csc.indices[k] - r0) as usize];
-                let pos = *c as usize;
+                let pos = base + *c as usize;
                 self.indices[pos] = c0 + g as u32;
                 if let Some(d) = self.data.as_mut() {
                     d[pos] = csc.data[k];
@@ -1824,6 +1840,8 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
             }
         }
         self.ptrs.push(ptr);
+        self.bases.push(base);
+        Ok(())
     }
 
     /// Copy the block's rows into its slot of the output, batch after batch
@@ -1838,8 +1856,8 @@ impl<T: BixverseNumeric> CsrRowBlock<T> {
     fn copy_rows(self, rows: usize, data: &mut [T], data_2: &mut [f32], indices: &mut [u32]) {
         let mut pos = 0;
         for j in 0..rows {
-            for ptr in &self.ptrs {
-                let (s, e) = (ptr[j] as usize, ptr[j + 1] as usize);
+            for (ptr, &base) in self.ptrs.iter().zip(&self.bases) {
+                let (s, e) = (base + ptr[j] as usize, base + ptr[j + 1] as usize);
                 let len = e - s;
                 indices[pos..pos + len].copy_from_slice(&self.indices[s..e]);
                 if let Some(src) = self.data.as_ref() {
@@ -1902,7 +1920,7 @@ where
         blocks
             .par_iter_mut()
             .zip(bounds.par_iter())
-            .for_each(|(block, &(r0, r1))| block.append(&csc, r0, r1, c0, n_batches));
+            .try_for_each(|(block, &(r0, r1))| block.append(&csc, r0, r1, c0, n_batches))?;
     }
 
     // the batch reads leave their per-thread fragments on glibc's free lists,
@@ -1923,9 +1941,9 @@ where
                 }
             }
         });
-    let mut indptr = vec![0u32; n + 1];
+    let mut indptr = vec![0u64; n + 1];
     for i in 0..n {
-        indptr[i + 1] = indptr[i] + row_nnz[i];
+        indptr[i + 1] = indptr[i] + row_nnz[i] as u64;
     }
     drop(row_nnz);
 
@@ -2221,7 +2239,7 @@ where
     };
     let mut data_2: Option<Vec<f32>> = layers.1.then(|| vec![0.0; nnz]);
     let mut out_indices: Vec<u32> = vec![0; nnz];
-    let mut indptr: Vec<u32> = vec![0; indices.len() + 1];
+    let mut indptr: Vec<u64> = vec![0; indices.len() + 1];
 
     let data_parts = split_at_offsets(&mut data, &nnz_offsets, layers.0);
     let data_2_parts = split_at_offsets(
@@ -2250,7 +2268,7 @@ where
             let mut offset = base;
             for (out, &len) in ptr.iter_mut().zip(&fragment.lengths) {
                 offset += len;
-                *out = offset as u32;
+                *out = offset as u64;
             }
             drop(fragment);
         });
@@ -2335,7 +2353,7 @@ pub struct CsrBatch {
     /// Gene indices, one per non-zero.
     pub indices: Vec<u32>,
     /// Row pointers, of length `shape.0 + 1`.
-    pub indptr: Vec<u32>,
+    pub indptr: Vec<u64>,
     /// `(cells in the batch, total genes)`.
     pub shape: (usize, usize),
 }
@@ -2982,7 +3000,7 @@ mod tests {
         assert_eq!(batch.indptr[0], 0);
         assert_eq!(
             *batch.indptr.last().expect("non-empty"),
-            batch.indices.len() as u32
+            batch.indices.len() as u64
         );
 
         let raw = batch.data_raw.as_ref().expect("raw requested");

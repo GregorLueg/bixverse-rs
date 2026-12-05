@@ -736,7 +736,7 @@ mod tests {
         let mut data: Vec<u32> = Vec::new();
         let mut norm: Vec<f32> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
         for g in 0..n_genes {
             for c in 0..n_cells {
                 // Deterministic, and gene 3 is deliberately sparse.
@@ -751,7 +751,7 @@ mod tests {
                     indices.push(c as u32);
                 }
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
         CompressedSparseData2::new_csc(&data, &indices, &indptr, Some(&norm), (n_cells, n_genes))
     }

@@ -6,6 +6,8 @@
 #[cfg(feature = "bonsai")]
 pub mod bonsai;
 pub mod cellphonedb;
+#[cfg(feature = "cnv")]
+pub mod cnv;
 pub mod dge_lr;
 pub mod dge_pathway_scores;
 pub mod dialogue;
@@ -22,4 +24,6 @@ pub mod nmf_sc;
 pub mod pseudobulk_dge;
 pub mod regulon_binarise;
 pub mod scenic;
+#[cfg(feature = "multi-modal")]
+pub mod scslide;
 pub mod vision;

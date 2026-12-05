@@ -99,7 +99,8 @@ where
     ///
     /// The counts, or [`ScDataErrors::InvalidArgument`] for buffers that
     /// disagree, an index out of range or out of order, a count that is not a
-    /// non-negative integer within `u32`, or more than `u32::MAX` entries.
+    /// non-negative integer within `u32`, or more than `u32::MAX` cells or
+    /// genes.
     pub fn new(
         values: &'a [T],
         indices: &'a [I],
@@ -125,8 +126,8 @@ where
         {
             return invalid("sparse buffers disagree with each other or with the shape");
         }
-        if nnz > u32::MAX as usize || shape.0 > u32::MAX as usize || shape.1 > u32::MAX as usize {
-            return invalid("more than u32::MAX entries, cells or genes");
+        if shape.0 > u32::MAX as usize || shape.1 > u32::MAX as usize {
+            return invalid("more than u32::MAX cells or genes");
         }
         if matches!(norm, NormLayer::Stored(layer) if layer.len() != nnz) {
             return invalid("the stored norm layer must have one value per stored count");
@@ -1260,7 +1261,7 @@ mod tests {
         ];
         let data_2: Vec<f32> = data.iter().map(|&v| (v as f32).ln_1p()).collect();
         let indices: Vec<u32> = vec![0, 2, 0, 1, 2, 3, 3];
-        let indptr: Vec<u32> = vec![0, 2, 6, 7];
+        let indptr: Vec<u64> = vec![0, 2, 6, 7];
 
         CompressedSparseData2::new_csc(&data, &indices, &indptr, Some(&data_2), (4, 3))
     }

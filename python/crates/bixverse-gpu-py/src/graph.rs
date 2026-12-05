@@ -14,7 +14,7 @@ use bixverse_sc::sc_processing::knn::pad_knn_rows;
 use bixverse_sc_gpu::fast_clusters_gpu::{GpuKMeans, KMeansGpuSpec};
 use bixverse_sc_gpu::knn_gpu::{KnnParamsGpu, knn_with_dist_gpu};
 use numpy::{IntoPyArray, PyReadonlyArray1, PyReadonlyArray2};
-use py_common::convert::{flat_array, from_py, mat_view};
+use py_common::convert::{flat_array, from_py, indptr_in, mat_view};
 use py_common::results::{FastClusterOut, fast_cluster_out};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -80,7 +80,7 @@ pub fn knn_with_dist<'py>(
 ///
 /// * `data` - `float32` edge weights of the symmetric CSR
 /// * `indices` - `uint32` column indices
-/// * `indptr` - `uint32` row pointers, `n + 1` of them
+/// * `indptr` - `int64` row pointers, `n + 1` of them
 /// * `params` - Dict with the `LeidenParams` keys
 ///
 /// ### Returns
@@ -91,7 +91,7 @@ pub fn leiden<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u32>,
+    indptr: PyReadonlyArray1<'py, i64>,
     params: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
     ensure_plane_ops()?;
@@ -100,7 +100,7 @@ pub fn leiden<'py>(
     let adjacency = CompressedSparseData2::new_csr(
         data.c_slice()?,
         indices.c_slice()?,
-        indptr.c_slice()?,
+        &indptr_in(&indptr)?,
         None,
         (n, n),
     );

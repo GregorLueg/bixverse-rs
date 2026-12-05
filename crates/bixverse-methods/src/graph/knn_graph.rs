@@ -288,7 +288,7 @@ where
     let adjacency = CompressedSparseData2 {
         data,
         indices,
-        indptr: indptr.into_iter().map(|p| p as u32).collect(),
+        indptr: indptr.into_iter().map(|p| p as u64).collect(),
         cs_type: CompressedSparseFormat::Csr,
         data_2: None,
         shape: (n, n),

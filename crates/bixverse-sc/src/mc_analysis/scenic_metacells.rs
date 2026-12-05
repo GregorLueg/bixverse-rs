@@ -174,7 +174,7 @@ fn subset_csc_for_pca<T: Clone>(
     let mut new_data: Vec<T> = Vec::new();
     let mut new_data_2: Vec<f32> = Vec::new();
     let mut new_indices: Vec<u32> = Vec::new();
-    let mut new_indptr: Vec<u32> = vec![0];
+    let mut new_indptr: Vec<u64> = vec![0];
     for g in 0..n_genes {
         let s = csc.indptr[g] as usize;
         let e = csc.indptr[g + 1] as usize;
@@ -185,7 +185,7 @@ fn subset_csc_for_pca<T: Clone>(
                 new_data_2.push(vals[idx]);
             }
         }
-        new_indptr.push(new_data.len() as u32);
+        new_indptr.push(new_data.len() as u64);
     }
 
     CompressedSparseData2 {

@@ -28,7 +28,7 @@ method, and a missing one raises an `ImportError` that names the extra:
 
 | Extra | Pulls in | Needed for |
 |---|---|---|
-| `embed` | `manifolds-rs>=0.6.0` | `import bixverse.embed`: UMAP, densMAP, t-SNE, den-SNE, PHATE, ForceAtlas2. The import itself raises without it |
+| `embed` | `manifolds-rs>=0.8.0` | `import bixverse.embed`: UMAP, densMAP, t-SNE, den-SNE, PHATE, ForceAtlas2. The import itself raises without it |
 | `plots` | `matplotlib>=3.8` | the `bv.pl` plots. Imported on first use of a plot; the `bv.pl.extract_*` frames need nothing |
 | `sparse` | `scipy>=1.9` | `.scipy_csr()` on `Counts`, `CsrMatrix` and loader `Batch`es. Nothing else |
 | `gpu` | `bixverse-gpu` | `import bixverse_gpu`, the GPU twins |
@@ -53,7 +53,7 @@ a wheel. Requirements:
   through the `hdf5-metno-src` crate, which drives CMake.
 
 ```bash
-git clone https://github.com/GregorLueg/bixverse-rs
+git clone https://github.com/bixverse/bixverse-rs
 cd bixverse-rs/python
 uv sync --group dev
 uv run maturin develop --release
@@ -69,12 +69,12 @@ A direct git install goes through the same maturin build. As a uv project
 dependency, pin the branch and let `uv.lock` record the commit:
 
 ```bash
-uv pip install "bixverse @ git+https://github.com/GregorLueg/bixverse-rs#subdirectory=python"
+uv pip install "bixverse @ git+https://github.com/bixverse/bixverse-rs#subdirectory=python"
 ```
 
 ```toml
 [tool.uv.sources]
-bixverse = { git = "https://github.com/GregorLueg/bixverse-rs", branch = "main", subdirectory = "python" }
+bixverse = { git = "https://github.com/bixverse/bixverse-rs", branch = "main", subdirectory = "python" }
 ```
 
 Python extras cannot switch Rust features, so every wheel carries all of them:

@@ -136,6 +136,8 @@ module that takes them; `Shared` goes to more than one.
         - BranchSelectionParams
         - GeneTrendsParams
         - PalantirParams
+        - ScSlideParams
+        - SampleDmParams
 
 ## Cell trees
 
@@ -146,6 +148,16 @@ module that takes them; `Shared` goes to more than one.
       heading_level: 3
       members:
         - BonsaiParams
+
+## Copy number inference
+
+::: bixverse.params
+    options:
+      show_root_toc_entry: false
+      show_root_heading: false
+      heading_level: 3
+      members:
+        - CnvParams
 
 ## Gene sets and regulons
 

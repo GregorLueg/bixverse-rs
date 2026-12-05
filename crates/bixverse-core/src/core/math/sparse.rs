@@ -1816,7 +1816,7 @@ const SPARSE_SCATTER_CHUNK: usize = 8192;
 /// * `values` - The data layer, aligned with `indices`.
 /// * `x` - Input, minor-axis length.
 /// * `y` - Output, major-axis length. Overwritten.
-fn major_gather<V, F>(indptr: &[u32], indices: &[u32], values: &[V], x: &[F], y: &mut [F])
+fn major_gather<V, F>(indptr: &[u64], indices: &[u32], values: &[V], x: &[F], y: &mut [F])
 where
     V: Copy + Into<F> + Sync,
     F: BixverseFloat,
@@ -1846,7 +1846,7 @@ where
 /// * `values` - The data layer, aligned with `indices`.
 /// * `x` - Input, major-axis length.
 /// * `y` - Output, minor-axis length. Overwritten.
-fn minor_scatter<V, F>(indptr: &[u32], indices: &[u32], values: &[V], x: &[F], y: &mut [F])
+fn minor_scatter<V, F>(indptr: &[u64], indices: &[u32], values: &[V], x: &[F], y: &mut [F])
 where
     V: Copy + Into<F> + Sync,
     F: BixverseFloat,
@@ -2186,7 +2186,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         let vals: Vec<f64> = (0..n * m).map(|_| rng.random::<f64>()).collect();
         let indices: Vec<u32> = (0..n).flat_map(|_| 0..m as u32).collect();
-        let indptr: Vec<u32> = (0..=n).map(|i| (i * m) as u32).collect();
+        let indptr: Vec<u64> = (0..=n).map(|i| (i * m) as u64).collect();
         let csr =
             CompressedSparseData2::<f64, f64>::new_csr(&vals, &indices, &indptr, None, (n, m));
 
@@ -2288,7 +2288,7 @@ mod tests {
             rows[i].push(((i + 1) as u32, 1.0));
             rows[i + 1].push((i as u32, 1.0));
         }
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let mut indices = Vec::new();
         let mut data = Vec::new();
         for row in rows.iter_mut() {
@@ -2297,7 +2297,7 @@ mod tests {
                 indices.push(j);
                 data.push(v);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n))
@@ -2306,7 +2306,7 @@ mod tests {
     /// Diagonal matrix in CSR, storing every entry given, zeros included.
     fn diagonal(diag: &[f64]) -> CompressedSparseData2<f64, f64> {
         let indices: Vec<u32> = (0..diag.len() as u32).collect();
-        let indptr: Vec<u32> = (0..=diag.len() as u32).collect();
+        let indptr: Vec<u64> = (0..=diag.len() as u64).collect();
 
         CompressedSparseData2::new_csr(diag, &indices, &indptr, None, (diag.len(), diag.len()))
     }
@@ -2457,13 +2457,13 @@ mod tests {
     #[test]
     fn test_lanczos_params_basis_size_is_honoured() {
         let n = 40usize;
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let mut indices = Vec::new();
         let mut data = Vec::new();
         for i in 0..n {
             indices.push(i as u32);
             data.push((i + 1) as f64);
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
         let mat = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n));
 
@@ -2614,7 +2614,7 @@ mod tests {
         seed: u64,
     ) -> (CompressedSparseData2<f64>, Vec<f64>) {
         let mut rng = StdRng::seed_from_u64(seed);
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let mut indices: Vec<u32> = Vec::new();
         let mut data: Vec<f64> = Vec::new();
 
@@ -2626,7 +2626,7 @@ mod tests {
                     data.push(rng.random::<f64>() * 2.0 - 1.0);
                 }
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
 
         let csr = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, k));
@@ -2702,7 +2702,7 @@ mod tests {
         let width = 3usize;
 
         // Dense positive rows, so nothing is isolated, then row-normalise.
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         let mut indices: Vec<u32> = Vec::new();
         let mut data: Vec<f64> = Vec::new();
         for i in 0..n {
@@ -2710,7 +2710,7 @@ mod tests {
                 indices.push(j as u32);
                 data.push(1.0 + ((i * n + j) % 3) as f64);
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
         let mut csr = CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (n, n));
         normalise_csr_rows_l1(&mut csr).unwrap();

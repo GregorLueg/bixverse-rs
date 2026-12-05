@@ -1239,7 +1239,7 @@ def _nebula(
 def _nhood_csr(i: np.ndarray, j: np.ndarray, n_cells: int, n_nhoods: int) -> CsrMatrix:
     """The membership COO as a cells x neighbourhoods CSR, entries sorted."""
     order = np.lexsort((j, i))
-    indptr = np.zeros(n_cells + 1, dtype=np.uint64)
+    indptr = np.zeros(n_cells + 1, dtype=np.int64)
     np.cumsum(np.bincount(i, minlength=n_cells), out=indptr[1:])
     return CsrMatrix(
         np.ones(len(i), dtype=np.float32),

@@ -103,7 +103,7 @@ fn synthetic_csr(shape: (usize, usize, usize)) -> CompressedSparseData2<f32> {
     let indices: Vec<u32> = (0..nnz)
         .map(|i| ((i % per_row) * step + (i / per_row) % step) as u32)
         .collect();
-    let indptr: Vec<u32> = (0..=nrow).map(|r| (r * per_row) as u32).collect();
+    let indptr: Vec<u64> = (0..=nrow).map(|r| (r * per_row) as u64).collect();
     CompressedSparseData2 {
         data,
         indices,

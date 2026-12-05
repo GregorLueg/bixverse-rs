@@ -152,7 +152,7 @@ mod tests {
         let n_cells = columns[0].len();
         let mut data: Vec<f32> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
         for col in columns {
             assert_eq!(col.len(), n_cells);
             for (i, &v) in col.iter().enumerate() {
@@ -161,7 +161,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         let data_2 = data.clone();
         CompressedSparseData2::new_csc(
@@ -286,7 +286,7 @@ mod tests {
     fn test_pairwise_gene_cor_rejects_csr() {
         let data = [1.0_f32, 2.0];
         let indices = [0_u32, 1];
-        let indptr = [0_u32, 1, 2];
+        let indptr = [0u64, 1, 2];
         let matrix = CompressedSparseData2::new_csr(&data, &indices, &indptr, Some(&data), (2, 2));
         assert!(pairwise_gene_correlations_in_memory(&matrix, &[0], &[1], false, 0).is_err());
     }

@@ -249,6 +249,7 @@ impl FromRList for KnnParamsGpu {
             .and_then(|v| v.as_real())
             .map(|v| v as f32);
         let refine_knn = r_list_count(&params_list, "refine_knn")?;
+        let pipnn_r = r_list_count(&params_list, "pipnn_r")?;
         let beam_width = r_list_count(&params_list, "beam_width")?;
         let max_beam_iters = r_list_count(&params_list, "max_beam_iters")?;
         let n_entry_points = r_list_count(&params_list, "n_entry_points")?;
@@ -265,6 +266,7 @@ impl FromRList for KnnParamsGpu {
             delta,
             rho,
             refine_knn,
+            pipnn_r,
             beam_width,
             max_beam_iters,
             n_entry_points,

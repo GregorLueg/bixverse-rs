@@ -313,7 +313,7 @@ mod tests {
         let half_genes = n_genes / 2;
         let mut data: Vec<f32> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
 
         for cell in 0..n_cells {
             let block = if cell < n_cells / 2 {
@@ -327,7 +327,7 @@ mod tests {
                 data.push(4.0 + (cell % 3) as f32 + (gene % 2) as f32 * 0.5);
                 indices.push(gene as u32);
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         CompressedSparseData2::<f32>::new_csr(&data, &indices, &indptr, None, (n_cells, n_genes))

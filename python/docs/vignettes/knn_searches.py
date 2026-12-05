@@ -116,7 +116,8 @@ KnnParams()
 # | KmKnn | An exact method that takes a shortcut via k-means cluster | (Fast) exact | On well structured (low dimensional) data, it gives you an exact kNN search that is substantially faster than Exhaustive on large data sets | Does not matter |
 # | Annoy | The classic approximate nearest neighbour search you know from Seurat | Tree-based | A memory-based version of Annoy that avoids the round trip to the disk-based index of the original. Good default for data sets with up to half a million cells with fast index building (but slower querying) | Ideally ≤ 100 as otherwise the query phase can become quite long... |
 # | HNSW | A powerful graph-based index for large data sets and vector search index powering a large number of data bases. | Graph-based | Need to tackle large data sets ... ? HNSW does that for you. An important note is that due to the benign race condition during graph construction this index is not deterministic. On large data sets this makes basically no difference, but something to keep in mind for smaller ones! | ≤50 or you need to bump the `ef_search` substantially |
-# | NNDescent | Another graph-based index that is ideal for tackling large data sets | Graph-based | Another graph-based index that is very good at dealing with large data sets. Uses tricks from PyNNDescent and is designed to be very memory-efficient. there is no query phase: it hands you the descent graph | ≤30. The initial kNN is designed with a node degree of 30, so you might see degradation in the performance when you ask for higher k. `ef_budget` does not help here: it only acts on queries against an index, not on the self kNN. |
+# | NNDescent | Another graph-based index that is ideal for tackling large data sets | Graph-based | Another graph-based index that is very good at dealing with large data sets. Uses tricks from PyNNDescent and is designed to be very memory-efficient. there is no query phase: it hands you the descent graph | ≤30. The initial kNN is designed with a node degree of 30, so you might see degradation in the performance when you ask for higher k. `epsilon` does not help here: it only acts on queries against an index, not on the self kNN. |
+# | PiPNN | A graph-based index built without a single beam search during construction: overlapping leaves, one GEMM per leaf, pruning on top | Graph-based | The low-memory alternative to NNDescent for very large data sets. Peak memory in the [ann-search-rs single cell benchmark](https://github.com/bixverse/ann-search-rs/blob/main/docs/benchmarks_single_cell.md) sits well below NNDescent's at a similar run time. Deterministic for a seed. | ≤50, or bump `pipnn_ef_search` along with `k` |
 # | IVF | A cluster-based index that partitions the data via k-means into Voronoi cells | Cluster-based | If you read a bit about vector searches, this is a very common algorithm which works well with quantisations in particular (and GPU-acceleration...). For the usual ephemeral kNN graph generation in single cell maybe not the right call, but if you need A LOT of neighbours on large data sets, this is a very good choice! | Does not matter (outside of absurd high numbers) |
 #
 # There are additional GPU-accelerated kNN searches in the `bixverse_gpu`
@@ -129,18 +130,20 @@ KnnParams()
 # | Parameter | Default | Meaning |
 # |-----------|---------|---------|
 # | k | `15` | Kinda obvious... Number of neighbours |
-# | knn_method | `"kmknn"` | The approximate nearest neighbour method. One of `"kmknn"`, `"exhaustive"`, `"annoy"`, `"ivf"`, `"hnsw"`, `"nndescent"` |
+# | knn_method | `"kmknn"` | The approximate nearest neighbour method. One of `"kmknn"`, `"exhaustive"`, `"annoy"`, `"ivf"`, `"hnsw"`, `"nndescent"`, `"pipnn"` |
 # | ann_dist | `"euclidean"` | The distance metric to use. Two options are available... Euclidean distance or Cosine distance. These are true distances: the underlying library works in squared Euclidean space for speed, but the square root is taken at the boundary, so what you get back is the Euclidean distance. |
 # | n_trees | `50` | **Annoy:** The number of trees to use for Annoy. Generally speaking the generation is very fast in terms of indexing and in different (empirical) experiments after 50 trees one gets diminishing returns |
 # | search_budget | `None` | **Annoy:** The search budget during querying. If `None` defaults to `k * n_trees * 20`. Higher values allow for better Recall. |
 # | delta | `0.001` | **NNDescent:** The termination criterion for the NNDescent iterations. When less than 0.001 (0.1%) of the edges are updated, the iterations stop and the algorithm is considered converged. |
 # | diversify_prob | `0.0` | **NNDescent:** If you want to do additional diversification after the NNDescent algorithm converged. Only acts on queries against an index, so it has no effect on a self kNN. This is based on the original paper, but in reality usually degrades graph quality while not providing too many benefits. |
-# | ef_budget | `None` | **NNDescent:** The beam width when querying another matrix, as BBKNN, Symphony and fastMNN do; a plain kNN has no query phase. If `None`, it will use the library default, i.e., `(k * 2).clamp(50, 200).max(k)`. Generally not really needed to touch, but limits the number of k neighbours you can confidently return. |
+# | epsilon | `None` | **NNDescent:** How far the search relaxes its bound when querying another matrix, as BBKNN, Symphony and fastMNN do; a plain kNN has no query phase. The walk stops once no candidate is within the current kth distance relaxed by `epsilon`. Higher values buy recall for time. If `None`, it uses the library default of `0.2`. |
 # | m | `16` | **HNSW:** The node degree during the index creation. Creates 16 edges per given node in the graph-based index. |
 # | ef_construction | `200` | **HNSW:** The budget to generate good connections during construction of the index. Higher values yields a better initial graph-index. |
 # | ef_search | `100` | **HNSW:** The beam width during querying of the index. If a high quality graph was generated, usually does not need to be too high. If you set `k` high, you should adapt this parameter. |
 # | n_list | `None` | **IVF and KmKnn:** This parameter is shared between the IVF and KmKnn index. Defines the number of Voronoi cells/clusters to generate. If not provided defaults to `sqrt(N)`. Be careful on smaller data sets and possibly set it to more clusters here. |
 # | n_probe | `None` | **IVF:** The number of clusters to probe per query. Defaults to `sqrt(n_list)`. On smaller data sets you need to set this higher. |
+# | pipnn_r | `None` | **PiPNN:** The maximum out-degree of the graph. `None` gives 32. More edges, better graph, more memory. |
+# | pipnn_ef_search | `64` | **PiPNN:** The beam width when searching the graph, the recall knob. If you set `k` high, raise this one too. |
 #
 # ### Exploration of the kNN search methods
 #
@@ -257,6 +260,49 @@ print(
 # way to convergence, and `"nndescent"` hands you that graph instead of running
 # a beam search over an index. You trade a bit of recall for speed, which is the
 # difference worth having on million-cell data.
+#
+# PiPNN is the new kid on the block. It builds its graph without a single beam
+# search (overlapping leaves, one GEMM per leaf, then pruning) and only searches
+# it for the kNN. The point is memory: on millions of cells it peaks well below
+# NNDescent.
+
+# %%
+pipnn_knn = bv.graph.generate_knn(
+    sc, neighbours_params=NeighboursParams(knn_method="pipnn"), verbose=True
+)
+assert pipnn_knn is not None
+
+pipnn_vs_exhaustive = bv.graph.calc_knn_metrics(exhaustive_knn, pipnn_knn)
+
+print(
+    "PiPNN vs exhaustive.\n"
+    f"  Recall@15: {pipnn_vs_exhaustive.final_recall:.3f}.\n"
+    f"  Distance ratio: {pipnn_vs_exhaustive.final_ratio:.3f}."
+)
+
+# %% [markdown]
+# The recall knob is `pipnn_ef_search`, the beam width of the search. Squeeze it
+# down to `k` and watch what happens:
+
+# %%
+pipnn_knn_narrow = bv.graph.generate_knn(
+    sc,
+    neighbours_params=NeighboursParams(knn_method="pipnn", pipnn_ef_search=15),
+)
+assert pipnn_knn_narrow is not None
+
+pipnn_narrow_vs_exhaustive = bv.graph.calc_knn_metrics(exhaustive_knn, pipnn_knn_narrow)
+
+print(
+    "PiPNN (beam width 15) vs exhaustive.\n"
+    f"  Recall@15: {pipnn_narrow_vs_exhaustive.final_recall:.3f}.\n"
+    f"  Distance ratio: {pipnn_narrow_vs_exhaustive.final_ratio:.3f}."
+)
+
+# %% [markdown]
+# Recall drops from 0.999 to 0.960. A beam the width of `k` leaves the search
+# no slack to route around a bad entry point. The default of 64 is plenty at
+# `k = 15`; if you ask for 100 neighbours, give it a few hundred.
 #
 # ## Conclusions
 #

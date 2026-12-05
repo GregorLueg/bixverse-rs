@@ -88,19 +88,21 @@ where
     ///
     /// ### Returns
     ///
-    /// Self, or `CubeclUtils` if any of the three buffers busts the device's
-    /// per-binding size limit.
+    /// Self, `IndptrExceedsU32` if the matrix stores more values than the
+    /// `u32` offsets of the kernels address, or `CubeclUtils` if any of the
+    /// three buffers busts the device's per-binding size limit.
     pub fn from_parts(
         values: &[F],
         indices: &[u32],
-        indptr: &[u32],
+        indptr: &[u64],
         cs_type: CompressedSparseFormat,
         shape: (usize, usize),
         client: &Client,
     ) -> Result<Self, GpuErrors> {
         let nnz = values.len();
+        let indptr = indptr_to_u32(indptr).map_err(CoreErrors::from)?;
         Ok(Self {
-            indptr: GpuTensor::from_slice(indptr, vec![indptr.len()], client)?,
+            indptr: GpuTensor::from_slice(&indptr, vec![indptr.len()], client)?,
             indices: GpuTensor::from_slice(indices, vec![nnz], client)?,
             values: GpuTensor::from_slice(values, vec![nnz], client)?,
             cs_type,
@@ -405,7 +407,7 @@ fn csr_indptr_from_csc_rows(row_idx: &[u32], n_rows: usize) -> Vec<u32> {
 ///
 /// * `csc` - Uploaded CSC of A, shape `(n, m)`
 /// * `host_col_indptr` - The same CSC's column pointers on the host `[m + 1]`,
-///   used to bound each column group
+///   used to bound each column group; must fit `u32`
 /// * `host_row_idx` - The same CSC's row indices on the host `[nnz]`
 /// * `client` - CubeCL compute client
 ///
@@ -416,11 +418,12 @@ fn csr_indptr_from_csc_rows(row_idx: &[u32], n_rows: usize) -> Vec<u32> {
 /// ### Errors
 ///
 /// * `SparseLayoutMismatch` if `csc` is not CSC.
+/// * `IndptrExceedsU32` if `host_col_indptr` does not fit `u32`.
 /// * `CubeclUtils` if a buffer busts the per-binding size limit or a grid is
 ///   over the device limit.
 pub fn csc_to_csr_gpu<F>(
     csc: &GpuCompressedSparseData<F>,
-    host_col_indptr: &[u32],
+    host_col_indptr: &[u64],
     host_row_idx: &[u32],
     client: &Client,
 ) -> Result<GpuCompressedSparseData<F>, GpuErrors>
@@ -434,9 +437,11 @@ where
         }
         .into());
     }
+    // also bounds the row histograms of `csr_indptr_from_csc_rows`
+    let host_col_indptr = indptr_to_u32(host_col_indptr).map_err(CoreErrors::from)?;
     csc_to_csr_gpu_grouped(
         csc,
-        host_col_indptr,
+        &host_col_indptr,
         host_row_idx,
         CSR_BUILD_BUDGET_BYTES,
         client,
@@ -588,7 +593,7 @@ mod tests {
 
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for j in 0..m {
             for i in 0..n {
                 // column 7 and every row divisible by 50 stay empty
@@ -597,7 +602,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         let csc = CompressedSparseData2::<f32, f32>::new_csc(
             &values,
@@ -617,11 +622,15 @@ mod tests {
             &client,
         )
         .unwrap();
+        let indptr = indptr_to_u32(&indptr).unwrap();
         let got =
             csc_to_csr_gpu_grouped(&csc_gpu, &indptr, &indices, budget_bytes, &client).unwrap();
 
         assert!(got.cs_type.is_csr());
-        assert_eq!(got.indptr.read(&client).unwrap(), want.indptr);
+        assert_eq!(
+            got.indptr.read(&client).unwrap(),
+            indptr_to_u32(&want.indptr).unwrap()
+        );
         assert_eq!(got.indices.read(&client).unwrap(), want.indices);
         assert_eq!(
             got.values.read(&client).unwrap(),
@@ -642,5 +651,25 @@ mod tests {
     fn test_csc_to_csr_gpu_column_groups() {
         let n = 300;
         check_csc_to_csr(n, 100, 8 * n);
+    }
+
+    /// An `indptr` past `u32::MAX` is refused before anything is uploaded,
+    /// and the error keeps its type through `CoreErrors` into `GpuErrors`.
+    #[test]
+    fn test_from_parts_refuses_indptr_past_u32() {
+        let Some(device) = try_device() else { return };
+        let client = cubecl::Device::from(device.clone()).client();
+        let err = GpuCompressedSparseData::<f32>::from_parts(
+            &[1.0],
+            &[0],
+            &[0, u32::MAX as u64 + 1],
+            CompressedSparseFormat::Csr,
+            (1, 1),
+            &client,
+        );
+        assert!(matches!(
+            err,
+            Err(GpuErrors::Core(CoreErrors::IndptrExceedsU32 { .. }))
+        ));
     }
 }

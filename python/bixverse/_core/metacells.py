@@ -525,17 +525,12 @@ def csr_args(
     m: CsrMatrix,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, tuple[int, int]]:
     """A CSR matrix as the `(data, indices, indptr, shape)` the meta cell
-    Rust entry points take, `indptr` as `uint32`.
-
-    Raises:
-        ValueError: If the matrix overflows `uint32` row pointers.
+    Rust entry points take, `indptr` as `int64`.
     """
-    if int(m.indptr[-1]) > np.iinfo(np.uint32).max:
-        raise ValueError("the matrix has more entries than uint32 row pointers hold")
     return (
         np.ascontiguousarray(m.data),
         np.ascontiguousarray(m.indices),
-        np.ascontiguousarray(m.indptr, dtype=np.uint32),
+        np.ascontiguousarray(m.indptr, dtype=np.int64),
         m.shape,
     )
 
@@ -574,7 +569,7 @@ def csr_subset(
     return CsrMatrix(
         np.ascontiguousarray(data, dtype=np.float32),
         np.ascontiguousarray(indices, dtype=np.uint32),
-        np.ascontiguousarray(indptr, dtype=np.uint32),
+        np.ascontiguousarray(indptr, dtype=np.int64),
         (n_rows, n_cols),
     )
 
@@ -687,7 +682,7 @@ def _remap(m: CsrMatrix, gene_map: np.ndarray, n_cols: int) -> CsrMatrix:
     return CsrMatrix(
         np.ascontiguousarray(m.data[keep][order]),
         np.ascontiguousarray(mapped[order], dtype=np.uint32),
-        np.ascontiguousarray(indptr, dtype=np.uint32),
+        np.ascontiguousarray(indptr, dtype=np.int64),
         (n_rows, n_cols),
     )
 
@@ -891,17 +886,7 @@ def merge_meta_cells(
 
 @beartype
 def _rbind(mats: list[CsrMatrix], n_cols: int) -> CsrMatrix:
-    """Stack CSR matrices with the same column count.
-
-    Raises:
-        ValueError: If the merged matrix overflows `uint32` row pointers.
-    """
-    nnz = sum(len(m.data) for m in mats)
-    if nnz > np.iinfo(np.uint32).max:
-        raise ValueError(
-            f"The merged matrices would hold {nnz} stored values, which overflows "
-            "the index of a sparse matrix. Merge fewer sources."
-        )
+    """Stack CSR matrices with the same column count."""
     offsets = np.cumsum([0, *[len(m.data) for m in mats]])
     indptr = np.concatenate(
         [np.zeros(1, dtype=np.int64)]
@@ -913,7 +898,7 @@ def _rbind(mats: list[CsrMatrix], n_cols: int) -> CsrMatrix:
     return CsrMatrix(
         np.concatenate([m.data for m in mats]),
         np.concatenate([m.indices for m in mats]),
-        indptr.astype(np.uint32),
+        indptr.astype(np.int64),
         (sum(m.shape[0] for m in mats), n_cols),
     )
 

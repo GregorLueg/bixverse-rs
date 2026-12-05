@@ -186,8 +186,7 @@ def _leiden(
 
     Raises:
         ValueError: On a non-positive `resolution` or `beta`, a zero
-            `n_iterations`, a negative `min_gain` or `seed`, or a graph too
-            large for `uint32` row pointers.
+            `n_iterations`, or a negative `min_gain` or `seed`.
     """
     if resolution <= 0 or beta <= 0:
         raise ValueError("resolution and beta must be positive")
@@ -197,8 +196,6 @@ def _leiden(
         )
     if min_gain < 0 or seed < 0:
         raise ValueError("min_gain and seed must be non-negative")
-    if int(graph.indptr[-1]) > np.iinfo(np.uint32).max:
-        raise ValueError("the graph has more edges than uint32 row pointers can hold")
     params = {
         "resolution": resolution,
         "beta": beta,
@@ -216,7 +213,7 @@ def _leiden(
     return run(
         graph.data,
         graph.indices,
-        np.ascontiguousarray(graph.indptr, dtype=np.uint32),
+        np.ascontiguousarray(graph.indptr, dtype=np.int64),
         params,
     )
 
@@ -242,7 +239,8 @@ def generate_knn(
 
     Exact methods: `"kmknn"` (the default) and `"exhaustive"`. Approximate:
     `"hnsw"`, `"nndescent"` (the descent graph, handed back without a query
-    pass), `"ivf"` and `"annoy"`.
+    pass), `"pipnn"` (a low-memory pruned graph, beam searched), `"ivf"` and
+    `"annoy"`.
 
     Args:
         sc: The experiment.

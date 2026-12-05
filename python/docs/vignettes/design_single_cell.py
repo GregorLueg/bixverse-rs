@@ -368,7 +368,7 @@ sc.obs(cols=["cell_id", "lib_size", "nnz"]).head(3)
 
 # %%
 lib_size = sc.obs(cols=["lib_size"])["lib_size"].to_numpy()[cells]
-row = np.repeat(np.arange(len(cells)), np.diff(indptr.astype(np.int64)))
+row = np.repeat(np.arange(len(cells)), np.diff(indptr))
 
 recomputed = np.log1p(
     raw.astype(np.float32)
@@ -436,7 +436,7 @@ assert np.array_equal(recomputed, norm)
 #   folded into the matrix-vector products, so you never have to densify at all.
 #
 # - Of course there is also a library for everyone's favourite 2D embedding
-#   generation: [manifolds-rs](https://github.com/GregorLueg/manifolds-rs), behind
+#   generation: [manifolds-rs](https://github.com/bixverse/manifolds-rs), behind
 #   the `embed` extra. Same philosophy: parallelise what can be parallelised, use
 #   CPU-friendly memory layouts, avoid round trips to the interpreter.
 #   Million-cell UMAP? Done in minutes on a laptop. Even good old tSNE, infamous

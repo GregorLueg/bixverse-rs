@@ -1,7 +1,7 @@
 # bixverse
 
 A single cell suite for Python, with the numerics in the
-[Rust crates](https://github.com/GregorLueg/bixverse-rs) underneath it:
+[Rust crates](https://github.com/bixverse/bixverse-rs) underneath it:
 `import bixverse as bv` and you get QC, highly variable genes, PCA,
 neighbours, clustering, embeddings, differential expression, doublet
 detection, batch correction, metacells, annotation, ligand-receptor analysis,

@@ -112,7 +112,7 @@ fn directed_knn_csr(knn_indices: &[Vec<usize>]) -> Result<CompressedSparseData2<
     let n = knn_indices.len();
     let total: usize = knn_indices.iter().map(|r| r.len()).sum();
 
-    let mut indptr: Vec<u32> = Vec::with_capacity(n + 1);
+    let mut indptr: Vec<u64> = Vec::with_capacity(n + 1);
     let mut indices: Vec<u32> = Vec::with_capacity(total);
     indptr.push(0);
 
@@ -132,7 +132,7 @@ fn directed_knn_csr(knn_indices: &[Vec<usize>]) -> Result<CompressedSparseData2<
         row.sort_unstable();
         row.dedup();
         indices.extend_from_slice(&row);
-        indptr.push(indices.len() as u32);
+        indptr.push(indices.len() as u64);
     }
 
     if total > 0 && (out_of_range as f64) > MAX_OUT_OF_RANGE_SHARE * total as f64 {

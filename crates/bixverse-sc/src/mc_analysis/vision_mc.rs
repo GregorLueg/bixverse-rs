@@ -255,7 +255,7 @@ mod tests {
 
         let mut data: Vec<f32> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
 
         for row in dense {
             for (col, &value) in row.iter().enumerate() {
@@ -264,7 +264,7 @@ mod tests {
                     indices.push(col as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         CompressedSparseData2 {

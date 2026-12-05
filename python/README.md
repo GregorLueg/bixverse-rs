@@ -1,17 +1,17 @@
 [![PyPI](https://img.shields.io/pypi/v/bixverse.svg)](https://pypi.org/project/bixverse/)
-[![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://gregorlueg.github.io/bixverse-rs/)
-[![CI](https://github.com/GregorLueg/bixverse-rs/actions/workflows/python-test.yml/badge.svg)](https://github.com/GregorLueg/bixverse-rs/actions/workflows/python-test.yml)
+[![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://bixverse.github.io/bixverse-rs/)
+[![CI](https://github.com/bixverse/bixverse-rs/actions/workflows/python-test.yml/badge.svg)](https://github.com/bixverse/bixverse-rs/actions/workflows/python-test.yml)
 
 # bixverse
 
 A single cell suite for Python, with the numerics in Rust
-([`bixverse-rs`](https://github.com/GregorLueg/bixverse-rs)).
+([`bixverse-rs`](https://github.com/bixverse/bixverse-rs)).
 
 It works on the store, not in memory, so it scales past what fits in RAM. On top
 sit a minibatch loader and a barebone scVI that train straight off that store,
 and a separate wheel with GPU twins of the expensive methods.
 
-Docs, API reference and 23 vignettes: <https://gregorlueg.github.io/bixverse-rs/>
+Docs, API reference and 25 vignettes: <https://bixverse.github.io/bixverse-rs/>
 
 ## Install
 
@@ -72,14 +72,15 @@ lines but not what Rust prints.
 | `bv.io` | h5ad, anndata Zarr, 10x h5, MTX and in-memory loaders, saving, h5ad, Zarr and Cell Ranger writers, store upgrades, archives, example data |
 | `bv.qc` | gene set proportions, MAD outlier calls, fixed thresholds |
 | `bv.pp` | HVGs, PCA, Pearson residuals and scTransform, MAGIC |
-| `bv.graph` | kNN (the `ann-search-rs` indices), neighbour graphs, Leiden and Louvain, fast clustering |
+| `bv.graph` | kNN (the `ann-search-rs` indices, PiPNN included), neighbour graphs, Leiden and Louvain, fast clustering |
 | `bv.embed` | UMAP, t-SNE, PHATE, densMAP, den-SNE, ForceAtlas2 (`embed` extra) |
 | `bv.integrate` | fastMNN, Harmony v1 and v2, Seurat CCA and RPCA, BBKNN, kBET and friends |
 | `bv.doublets` | Scrublet, boosted doublet detection, scDblFinder, empty droplets, CellSweep |
 | `bv.de` | markers (Wilcoxon or logistic regression), pseudobulk with edgeR QL, NEBULA, Milo, MELD |
 | `bv.annotate` | scType, Symphony reference mapping, Seurat label transfer |
 | `bv.metacells` | SEACells, SuperCells, hdWGCNA-style and MetaCells2 meta cells |
-| `bv.traj`, `bv.trees` | Palantir, PAGA, gene trends; Bonsai cell trees |
+| `bv.traj`, `bv.trees` | Palantir, PAGA, gene trends, scSLIDE sample trajectories; Bonsai cell trees |
+| `bv.cnv` | copy number inference from expression (numbat's expression path) |
 | `bv.pathways`, `bv.nmf` | module scores, AUCell, VISION, Hotspot, SCENIC, decoupler-style activities; consensus NMF |
 | `bv.mm` | ADT counts, DSB and CLR, WNN |
 | `bv.atac` | ATAC peaks or tiles from 10x h5 or fragments, fragment QC, AMULET, peak calling, TF-IDF, LSI, rLSI, gene activity |
@@ -171,7 +172,7 @@ fit = bvnn.train_scvi(reader, cells, hvg, batch, backend="torch")
 latent = bvnn.scvi_latent(fit, reader, cells, batch)
 ```
 
-The docs have the [validation against scvi-tools](https://gregorlueg.github.io/bixverse-rs/scvi/).
+The docs have the [validation against scvi-tools](https://bixverse.github.io/bixverse-rs/scvi/).
 
 ## Agent skill
 
@@ -192,7 +193,7 @@ copy is outdated; `--force` updates it.
 
 ## Vignettes
 
-23 notebooks. Start with "Thinking the bixverse way" and "Analysing PBMCs". Each is a jupytext `.py` in
+25 notebooks. Start with "Thinking the bixverse way" and "Analysing PBMCs". Each is a jupytext `.py` in
 `docs/vignettes/` with its executed `.ipynb` next to it, and the data sets download
 themselves on first use.
 

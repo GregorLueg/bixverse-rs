@@ -235,10 +235,9 @@ pub fn save_store(
         let csr = reader.read_cells_csr(batch, genes, &layer)?;
         let data = if norm { csr.data_norm } else { csr.data_raw }
             .expect("the requested layer is always materialised");
-        let indptr: Vec<u64> = csr.indptr.iter().map(|&p| p as u64).collect();
         each!(
             &mut builder,
-            push_x_csr_chunk(i * chunk_size, indptr, csr.indices, data)
+            push_x_csr_chunk(i * chunk_size, csr.indptr, csr.indices, data)
         )?;
     }
     builder.finish(parts)

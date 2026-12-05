@@ -423,10 +423,10 @@ mod tests {
     // Helpers //
     /////////////
 
-    fn dense_to_csc(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+    fn dense_to_csc(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for j in 0..m {
             for i in 0..n {
                 let v = a[i * m + j];
@@ -435,7 +435,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         (values, indices, indptr)
     }
@@ -664,7 +664,7 @@ mod tests {
         // CSC view of the same matrix.
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for j in 0..m {
             for i in 0..n {
                 let v = dense[i * m + j];
@@ -673,7 +673,7 @@ mod tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
 
         // Column statistics over the full dense column, zeros included, which
@@ -762,7 +762,7 @@ mod tests {
         // Build CSR instead of CSC.
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for i in 0..n {
             for j in 0..m {
                 let v = a_dense[i * m + j];
@@ -771,7 +771,7 @@ mod tests {
                     indices.push(j as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         let csr = CompressedSparseData2::<f32, f32>::new_csr(
             &values,

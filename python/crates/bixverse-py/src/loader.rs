@@ -28,7 +28,7 @@ use rand::seq::SliceRandom;
 
 use crate::batch::{GeneRemap, Layer, PreparedBatch, adopt_csr, gene_remap, prepare_dense};
 use crate::reader::PyCellReader;
-use py_common::convert::CSlice;
+use py_common::convert::{CSlice, indptr_out};
 use py_common::error::BvErr;
 
 ///////////////
@@ -91,7 +91,7 @@ fn batch_to_py(py: Python<'_>, batch: PreparedBatch) -> PyResult<Py<PyAny>> {
     let raw = to_values(batch.raw)?;
     let norm = to_values(batch.norm)?;
     let indices: Option<Py<PyAny>> = batch.indices.map(|v| v.into_pyarray(py).into());
-    let indptr: Option<Py<PyAny>> = batch.indptr.map(|v| v.into_pyarray(py).into());
+    let indptr: Option<Py<PyAny>> = batch.indptr.map(|v| indptr_out(py, v).into_any().unbind());
     let cell_ids: Py<PyAny> = batch.cell_ids.into_pyarray(py).into();
 
     Ok((raw, norm, indices, indptr, shape, cell_ids)

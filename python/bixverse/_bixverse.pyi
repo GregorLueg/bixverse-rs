@@ -630,6 +630,33 @@ def milor_nhoods(
     verbose: int = 1,
 ) -> dict[str, Any]: ...
 def spatial_fdr(p_values: np.ndarray, connectivity: np.ndarray) -> np.ndarray: ...
+def scslide(
+    f_path_cells: str,
+    cells_to_keep: np.ndarray,
+    donors: np.ndarray,
+    y_donor: np.ndarray,
+    cell_types: np.ndarray | None,
+    hvg: np.ndarray,
+    pca: np.ndarray,
+    params: dict[str, object],
+    seed: int = 42,
+    verbose: int = 1,
+) -> dict[str, Any]: ...
+def scslide_landmark_counts(
+    emb_one: np.ndarray,
+    emb_two: np.ndarray,
+    landmarks: np.ndarray,
+    donors: np.ndarray,
+    n_donors: int,
+    params: dict[str, object],
+    seed: int = 42,
+) -> dict[str, Any]: ...
+def scslide_diffusion_map(
+    counts: np.ndarray,
+    params: dict[str, object],
+    seed: int = 42,
+    verbose: int = 0,
+) -> dict[str, Any]: ...
 def meld(
     knn_indices: np.ndarray,
     knn_dist: np.ndarray,
@@ -841,6 +868,18 @@ def gene_trends(
     branch_probs: np.ndarray,
     branch_params: dict[str, object],
     gene_trend_params: dict[str, object],
+) -> dict[str, Any]: ...
+def sc_infer_cnv(
+    f_path_cell: str,
+    cell_indices: np.ndarray,
+    gene_indices: np.ndarray,
+    chrom: np.ndarray,
+    start: np.ndarray,
+    end: np.ndarray,
+    params: dict[str, object],
+    ref_rows: np.ndarray,
+    ref_group: np.ndarray | None = None,
+    verbose: int = 1,
 ) -> dict[str, Any]: ...
 def sc_bonsai(
     f_path_gene: str,
@@ -1280,6 +1319,7 @@ def atac_reduce_regions(
     chrom: list[str], start: list[int], end: list[int]
 ) -> dict[str, Any]: ...
 def atac_tss_positions(path: Path, biotypes: list[str]) -> dict[str, Any]: ...
+def gtf_gene_loci(path: Path) -> dict[str, Any]: ...
 def atac_fragment_profiles(
     fragments: Path,
     barcodes: list[str],

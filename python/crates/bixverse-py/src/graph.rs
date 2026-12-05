@@ -17,7 +17,7 @@ use bixverse_sc::sc_processing::knn::{
 };
 use numpy::{IntoPyArray, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use py_common::convert::CSlice;
-use py_common::convert::{flat_array, from_py, mat_view};
+use py_common::convert::{flat_array, from_py, indptr_in, mat_view};
 use py_common::error::BvErr;
 use py_common::results::{FastClusterOut, fast_cluster_out};
 use pyo3::exceptions::PyValueError;
@@ -177,7 +177,7 @@ pub fn knn_metrics<'py>(
 /// ### Returns
 ///
 /// `(data, indices, indptr)` of the symmetric CSR, rows sorted: `float32`,
-/// `uint32`, `uint32`.
+/// `uint32`, `int64`.
 #[pyfunction]
 #[pyo3(signature = (indices, distances, params, verbose = 1))]
 pub fn knn_graph<'py>(
@@ -199,7 +199,7 @@ pub fn knn_graph<'py>(
         .detach(|| build_knn_graph(idx, dist, k, n, &sym, verbose))
         .map_err(|e| BvErr::from(ScErrors::from(e)))?;
 
-    let mut indptr: Vec<u32> = Vec::with_capacity(n + 1);
+    let mut indptr: Vec<i64> = Vec::with_capacity(n + 1);
     let mut cols: Vec<u32> = Vec::new();
     let mut data: Vec<f32> = Vec::new();
     indptr.push(0);
@@ -207,7 +207,7 @@ pub fn knn_graph<'py>(
         let (nbrs, ws) = graph.get_neighbours_raw(i);
         cols.extend_from_slice(nbrs);
         data.extend_from_slice(ws);
-        indptr.push(cols.len() as u32);
+        indptr.push(cols.len() as i64);
     }
     Ok((
         data.into_pyarray(py).into_any(),
@@ -224,7 +224,7 @@ pub fn knn_graph<'py>(
 ///
 /// * `data` - `float32` edge weights of the symmetric CSR
 /// * `indices` - `uint32` column indices
-/// * `indptr` - `uint32` row pointers, `n + 1` of them
+/// * `indptr` - `int64` row pointers, `n + 1` of them
 /// * `params` - Dict with the `LeidenParams` keys (`resolution`, `beta`,
 ///   `n_iterations`, `min_gain`, `refine`, `seed`, `local_moving`,
 ///   `node_order`); missing ones take the algorithm's defaults
@@ -237,7 +237,7 @@ pub fn leiden<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u32>,
+    indptr: PyReadonlyArray1<'py, i64>,
     params: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let params: LeidenParams = from_py(params, "leiden params")?;
@@ -245,7 +245,7 @@ pub fn leiden<'py>(
     let adjacency = CompressedSparseData2::new_csr(
         data.c_slice()?,
         indices.c_slice()?,
-        indptr.c_slice()?,
+        &indptr_in(&indptr)?,
         None,
         (n, n),
     );

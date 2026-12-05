@@ -13,10 +13,13 @@ exclude = ["tests/"]
 
 [features]
 ## Multi-modal single cell analysis (WNN, ADT normalisation)
-multi-modal = []
+multi-modal = ["dep:manifolds-rs"]
 ## Bonsai trees over single cell counts via `bonsai-rs`, with Sanity
 ## posteriors as the input
 bonsai = ["dep:bonsai-rs"]
+## Expression-only copy number inference (inferCNV / numbat tier 0) over
+## the store via `cnv-sc-rs`
+cnv = ["dep:cnv-sc-rs"]
 ## Slow but asserting tests. Run in release.
 large-test = []
 ## Unasserted diagnostic sweeps that print tables for a human to read.
@@ -29,11 +32,13 @@ bixverse-core.workspace = true
 bixverse-methods = { workspace = true, features = ["dge"] }
 bixverse-sc-data = { workspace = true, features = ["analysis"] }
 bonsai-rs = { workspace = true, optional = true }
+cnv-sc-rs = { workspace = true, optional = true }
 document-features.workspace = true
 edge-rs.workspace = true
 faer.workspace = true
 half.workspace = true
 indexmap.workspace = true
+manifolds-rs = { workspace = true, optional = true }
 rand.workspace = true
 rayon.workspace = true
 rustc-hash.workspace = true

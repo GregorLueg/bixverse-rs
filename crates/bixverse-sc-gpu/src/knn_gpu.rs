@@ -1,16 +1,19 @@
 //! GPU-accelerated approximate nearest neighbour search for single cell data,
 //! specifically with Scrublet in mind. The callers here run at high `k`, which
-//! is why exhaustive stays the default: CAGRA and the NN-Descent graph are at
-//! their best on low `k`.
+//! is why exhaustive stays the default: CAGRA, PiPNN and the NN-Descent graph
+//! are at their best on low `k`.
 
 use ann_search_rs::prelude::{CagraGpuSearchParams, NNDescentGpuKnnParams};
 use ann_search_rs::{
     build_exhaustive_index_gpu, build_ivf_index_gpu, build_knn_graph_nndescent_gpu,
-    build_nndescent_index_gpu, query_exhaustive_index_gpu, query_exhaustive_index_gpu_self,
-    query_ivf_index_gpu, query_ivf_index_gpu_self, query_nndescent_index_gpu,
-    query_nndescent_index_gpu_self,
+    build_nndescent_index_gpu, build_pipnn_index_gpu, query_exhaustive_index_gpu,
+    query_exhaustive_index_gpu_self, query_ivf_index_gpu, query_ivf_index_gpu_self,
+    query_nndescent_index_gpu, query_nndescent_index_gpu_self, query_pipnn_index_gpu,
+    query_pipnn_index_gpu_self,
 };
-use bixverse_sc::sc_processing::knn::{knn_graph_to_rows, to_true_distances, top_up_short_rows};
+use bixverse_sc::sc_processing::knn::{
+    knn_graph_to_rows, pipnn_params, to_true_distances, top_up_short_rows,
+};
 use bixverse_sc::sc_processing::knn_device::cagra_beam;
 pub use bixverse_sc::sc_processing::knn_device::{
     KnnParamsGpu, KnnSearchGpu, de_ann_dist_gpu, de_knn_method_gpu, parse_knn_method_gpu,
@@ -35,7 +38,8 @@ pub type GpuKnnWithDist = Result<(Vec<Vec<usize>>, Vec<Vec<f32>>), ScGpuErrors>;
 // Helpers //
 /////////////
 
-/// The wgpu CAGRA query parameters, beam scaled to `k` by [`cagra_beam`].
+/// The wgpu CAGRA / PiPNN query parameters, beam scaled to `k` by
+/// [`cagra_beam`]. The fp16 walk is left to the `ann-search-rs` default.
 ///
 /// ### Params
 ///
@@ -47,7 +51,7 @@ pub type GpuKnnWithDist = Result<(Vec<Vec<usize>>, Vec<Vec<f32>>), ScGpuErrors>;
 /// The [`CagraGpuSearchParams`] to hand to the query.
 fn cagra_query_params(params: &KnnParamsGpu, k_query: usize) -> CagraGpuSearchParams {
     let (beam_width, max_beam_iters, n_entry_points) = cagra_beam(params, k_query);
-    CagraGpuSearchParams::new(beam_width, max_beam_iters, n_entry_points, None)
+    CagraGpuSearchParams::new(beam_width, max_beam_iters, n_entry_points, None, None)
 }
 
 /// Drop each query point from its own neighbour list and truncate to `k`.
@@ -288,6 +292,23 @@ fn self_query_gpu(
             )?;
             (indices, distances)
         }
+        KnnSearchGpu::PipnnGpu => {
+            let index = build_pipnn_index_gpu::<f32>(
+                embd,
+                Some(pipnn_params(params.pipnn_r)),
+                &params.ann_dist,
+                seed,
+                ann_verbosity,
+                device,
+            )?;
+            query_pipnn_index_gpu_self(
+                &index,
+                k_query,
+                Some(cagra_query_params(params, k_query)),
+                return_dist,
+                ann_verbosity,
+            )?
+        }
     };
 
     Ok(res)
@@ -398,6 +419,24 @@ pub(crate) fn dispatch_knn_query_gpu(
                 verbosity,
             )?
         }
+        KnnSearchGpu::PipnnGpu => {
+            let index = build_pipnn_index_gpu::<f32>(
+                reference,
+                Some(pipnn_params(params.pipnn_r)),
+                &params.ann_dist,
+                seed,
+                verbosity,
+                device,
+            )?;
+            query_pipnn_index_gpu(
+                query,
+                &index,
+                k,
+                Some(cagra_query_params(params, k)),
+                return_dist,
+                verbosity,
+            )?
+        }
     };
 
     Ok(res)
@@ -410,7 +449,7 @@ pub(crate) fn dispatch_knn_query_gpu(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ann_search_rs::{build_exhaustive_index, query_exhaustive_self};
+    use ann_search_rs::{build_exhaustive_index, query_exhaustive_index, query_exhaustive_self};
     use cubecl::wgpu::WgpuDevice;
     use faer::Mat;
 
@@ -484,6 +523,14 @@ mod tests {
         );
         assert_eq!(parse_knn_method_gpu("IVF_GPU"), Some(KnnSearchGpu::IvfGpu));
         assert_eq!(parse_knn_method_gpu("cagra"), Some(KnnSearchGpu::CagraGpu));
+        for name in ["pipnn", "pipnn_gpu", "PiPNN_GPU"] {
+            assert_eq!(
+                parse_knn_method_gpu(name),
+                Some(KnnSearchGpu::PipnnGpu),
+                "{name}"
+            );
+        }
+        assert_eq!(parse_knn_method_gpu("pipnn_mlx"), None);
         for name in ["nndescent", "nndescent_gpu", "NNDescent_GPU"] {
             assert_eq!(
                 parse_knn_method_gpu(name),
@@ -500,18 +547,18 @@ mod tests {
         assert_eq!(parse_knn_method_gpu("nndescent_mlx"), None);
     }
 
-    /// CAGRA and the graph-only NN-Descent build at the low `k` they are
-    /// actually good at. The beam search fills every row, and the graph path
-    /// has its short rows topped up, so both must hand back exactly `k`.
+    /// CAGRA, PiPNN and the graph-only NN-Descent build at the low `k` they
+    /// are actually good at. The beam searches fill every row, and the graph
+    /// path has its short rows topped up, so all must hand back exactly `k`.
     #[test]
-    fn test_cagra_and_nndescent_gpu() {
+    fn test_cagra_pipnn_and_nndescent_gpu() {
         let Some(device) = try_device() else { return };
 
         let (n, dim, k) = (2000usize, 24usize, 15usize);
         let data = clustered_data(n, dim, 10);
         let want = cpu_reference(&data, k);
 
-        for method in ["cagra", "nndescent"] {
+        for method in ["cagra", "pipnn", "nndescent"] {
             let params = KnnParamsGpu {
                 knn_method: method.to_string(),
                 k,
@@ -537,6 +584,44 @@ mod tests {
 
             let r = recall(&got, &want);
             assert!(r > 0.85, "{}: recall {:.4} below the 0.85 floor", method, r);
+        }
+    }
+
+    /// The cross-query arms (BBKNN, Symphony on the GPU) against exact CPU
+    /// neighbours: queries are fresh points, so no self to drop, and every
+    /// row must come back `k` long.
+    #[test]
+    fn test_dispatch_knn_query_gpu_cross_recall() {
+        let Some(device) = try_device() else { return };
+
+        let (n_ref, n_query, dim, k) = (2000usize, 300usize, 24usize, 15usize);
+        let all = clustered_data(n_ref + n_query, dim, 10);
+        let reference = Mat::<f32>::from_fn(n_ref, dim, |i, j| all[(i, j)]);
+        let query = Mat::<f32>::from_fn(n_query, dim, |i, j| all[(n_ref + i, j)]);
+        let index = build_exhaustive_index(reference.as_ref(), "euclidean", Verbosity::Quiet);
+        let (want, _) =
+            query_exhaustive_index(query.as_ref(), &index, k, false, Verbosity::Quiet).unwrap();
+
+        for method in ["cagra", "pipnn"] {
+            let params = KnnParamsGpu {
+                knn_method: method.to_string(),
+                ..Default::default()
+            };
+            let (got, _) = dispatch_knn_query_gpu(
+                reference.as_ref(),
+                query.as_ref(),
+                k,
+                &params,
+                device.clone().into(),
+                42,
+                false,
+                false,
+            )
+            .unwrap();
+            assert_eq!(got.len(), n_query, "{method}: wrong row count");
+            assert!(got.iter().all(|r| r.len() == k), "{method}: short rows");
+            let r = recall(&got, &want);
+            assert!(r > 0.9, "{method}: cross-query recall {r:.4}");
         }
     }
 
@@ -584,7 +669,7 @@ mod tests {
     /// constant default it returns a recall of 0.10 rather than 1.00, and no
     /// low-`k` test sees that.
     #[test]
-    // Moderate: two index builds at n = 4000, dim = 30, k = 150.
+    // Moderate: three approximate index builds at n = 4000, dim = 30, k = 150.
     fn test_gpu_knn_recall_at_high_k() {
         let Some(device) = try_device() else { return };
 
@@ -592,7 +677,12 @@ mod tests {
         let data = clustered_data(n, dim, 12);
         let want = cpu_reference(&data, k);
 
-        for (method, floor) in [("exhaustive", 0.99f32), ("ivf", 0.90), ("cagra", 0.90)] {
+        for (method, floor) in [
+            ("exhaustive", 0.99f32),
+            ("ivf", 0.90),
+            ("cagra", 0.90),
+            ("pipnn", 0.90),
+        ] {
             let params = KnnParamsGpu {
                 knn_method: method.to_string(),
                 ..Default::default()

@@ -125,9 +125,9 @@ checksum = "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299"
 
 [[package]]
 name = "ann-search-rs"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85ec1c610b26928efaf241531f3a05b35be67c1462c2d1740a3a89ef6e99e2d2"
+checksum = "d0f08391a3cde49e248d63ec2eb12c6fa3304ae5246f552b5ef0e13f07b67ca9"
 dependencies = [
  "cubecl",
  "cubecl-utils-rs",
@@ -461,7 +461,7 @@ dependencies = [
  "bitflags",
  "cexpr",
  "clang-sys",
- "itertools 0.12.1",
+ "itertools 0.10.5",
  "lazy_static",
  "lazycell",
  "log",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-atac"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "approx 0.5.1",
  "bixverse-core",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-core"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -556,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-gpu"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "bixverse-core",
@@ -575,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-methods"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -597,7 +597,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-mlx"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -618,7 +618,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-r"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "bixverse-rs",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-rs"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -680,11 +680,13 @@ dependencies = [
  "bixverse-methods",
  "bixverse-sc-data",
  "bonsai-rs",
+ "cnv-sc-rs",
  "document-features",
  "edge-rs",
  "faer",
  "half",
  "indexmap",
+ "manifolds-rs",
  "rand 0.9.5",
  "rayon",
  "rustc-hash 2.1.3",
@@ -698,7 +700,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-data"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "approx 0.5.1",
  "bincode",
@@ -735,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-export"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "bixverse-sc-data",
  "document-features",
@@ -747,7 +749,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-gpu"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "ann-search-rs",
  "approx 0.5.1",
@@ -775,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sparse"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "approx 0.5.1",
  "bincode",
@@ -854,9 +856,9 @@ dependencies = [
 
 [[package]]
 name = "bonsai-rs"
-version = "0.3.3"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46fdd7ae449ef53e3df7cc81a5800aebfd8facc9a784198e68fd61caf6cec39e"
+checksum = "97bb01f9023518d6b5f9db859418a58c7b9042e9b7ae32b87f23f6f09cafc02e"
 dependencies = [
  "ann-search-rs",
  "cubecl",
@@ -1085,6 +1087,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "cnv-sc-rs"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "869b6562b92a4a59d5cefe81d46dafff70d7045e9ead72eea4dea5061f409374"
+dependencies = [
+ "ann-search-rs",
+ "bonsai-rs",
+ "libm",
+ "num-traits",
+ "rayon",
+ "rustc-hash 2.1.3",
+ "thiserror 2.0.21",
+ "wide 1.7.1",
 ]
 
 [[package]]
@@ -2285,9 +2303,9 @@ checksum = "e1d926b4d407d372f141f93bb444696142c29d32962ccbd3531117cf3aa0bfa9"
 
 [[package]]
 name = "edge-rs"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c42027aefa083ed0f4c0b25102eceda08dd29b56e271f497d0e40577e83355c"
+checksum = "ca64c5d4ad2c2543a8cdabb0ff2bc9803a47bd39970ccc094cf08bfdd8a29958"
 dependencies = [
  "cubecl",
  "cubecl-utils-rs",
@@ -3543,15 +3561,6 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba291022dbbd398a455acf126c1e341954079855bc60dfdda641363bd6922569"
-dependencies = [
- "either",
-]
-
-[[package]]
-name = "itertools"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
@@ -3864,6 +3873,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "411d1ba1d5d217b00615238cb6e9d68fbb93dc422f68e3396b5cf803ad832b6f"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "manifolds-rs"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "313e3210a43240750aa1e1e269f427cfd194b13ad44d44b511154d4e5da180e3"
+dependencies = [
+ "ann-search-rs",
+ "approx 0.5.1",
+ "faer",
+ "faer-traits",
+ "num-traits",
+ "rand 0.9.5",
+ "rand_distr 0.5.1",
+ "rayon",
+ "rustc-hash 2.1.3",
+ "thiserror 2.0.21",
+ "thousands",
 ]
 
 [[package]]

@@ -43,6 +43,8 @@ atac = ["single-cell", "bixverse-rs/atac"]
 ## See `bixverse-rs`.
 bonsai = ["single-cell", "bixverse-rs/bonsai", "dep:bonsai-rs"]
 ## See `bixverse-rs`.
+cnv = ["single-cell", "bixverse-rs/cnv"]
+## See `bixverse-rs`.
 gpu = ["bixverse-rs/gpu", "ann-search-rs/gpu"]
 ## See `bixverse-rs`.
 sc-gpu = ["gpu", "single-cell", "bixverse-rs/sc-gpu"]

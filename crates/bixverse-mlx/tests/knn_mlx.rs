@@ -7,6 +7,7 @@ use rand::prelude::*;
 use rustc_hash::FxHashSet;
 
 use bixverse_mlx::sc::knn::{dispatch_knn_mlx, knn_query_mlx, knn_with_dist_mlx};
+use bixverse_sc::sc_batch_correction::batch_utils::batch_knn_search;
 use bixverse_sc::sc_processing::knn::{KnnParams, generate_knn_with_dist};
 use bixverse_sc::sc_processing::knn_device::KnnParamsGpu;
 
@@ -79,7 +80,8 @@ fn recall(got: &[Vec<usize>], want: &[Vec<usize>]) -> f32 {
 }
 
 /// Every method fills every row to `k`, never returns self, and recovers the
-/// exact neighbours. `"nndescent"` is graph-only, `"cagra"` beam searches.
+/// exact neighbours. `"nndescent"` is graph-only, `"cagra"` and `"pipnn"` beam
+/// search.
 #[test]
 fn test_knn_mlx_methods_match_cpu_exhaustive() {
     let (n, dim, k) = (2000usize, 24usize, 15usize);
@@ -91,6 +93,7 @@ fn test_knn_mlx_methods_match_cpu_exhaustive() {
         ("ivf", 0.90),
         ("cagra", 0.85),
         ("nndescent", 0.85),
+        ("pipnn", 0.85),
     ] {
         let params = KnnParamsGpu {
             knn_method: method.to_string(),
@@ -179,4 +182,43 @@ fn test_knn_query_mlx_nndescent_falls_back_to_cagra() {
         "only {} of 200 query points found themselves",
         found
     );
+}
+
+/// A PiPNN cross-query builds on the reference and beam searches it on the
+/// device. Fresh query points from the same blobs are measured against exact
+/// CPU neighbours, so a beam that is too narrow shows up as lost recall.
+#[test]
+fn test_knn_query_mlx_pipnn_cross_recall() {
+    let (n_ref, n_query, k) = (1500usize, 200usize, 10usize);
+    let all = blobs(n_ref + n_query, 16, 6, 11);
+    let reference = Mat::from_fn(n_ref, 16, |i, j| all[(i, j)]);
+    let query = Mat::from_fn(n_query, 16, |i, j| all[(n_ref + i, j)]);
+    let exact = KnnParams {
+        knn_method: "exhaustive".to_string(),
+        ..Default::default()
+    };
+    let (want, _) = batch_knn_search(query.as_ref(), reference.as_ref(), k, &exact, 42, 0).unwrap();
+
+    for method in ["cagra", "pipnn"] {
+        let params = KnnParamsGpu {
+            knn_method: method.to_string(),
+            k,
+            ..Default::default()
+        };
+        let (idx, _) = knn_query_mlx(
+            reference.as_ref(),
+            query.as_ref(),
+            k,
+            &params,
+            42,
+            false,
+            false,
+        )
+        .unwrap();
+
+        assert_eq!(idx.len(), n_query);
+        assert!(idx.iter().all(|row| row.len() == k), "{method}: short rows");
+        let r = recall(&idx, &want);
+        assert!(r > 0.9, "{method}: cross-query recall {r:.4}");
+    }
 }

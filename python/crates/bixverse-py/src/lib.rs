@@ -10,6 +10,7 @@ use pyo3::prelude::*;
 mod annotate;
 mod atac;
 mod batch;
+mod cnv;
 mod de;
 mod dialogue;
 mod doublets;
@@ -27,6 +28,7 @@ mod plot;
 mod pp;
 mod qc;
 mod reader;
+mod slide;
 mod synthetic;
 mod testing;
 mod traj;
@@ -168,9 +170,13 @@ fn _bixverse(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(traj::palantir, m)?,
         wrap_pyfunction!(traj::paga, m)?,
         wrap_pyfunction!(traj::gene_trends, m)?,
+        wrap_pyfunction!(slide::scslide, m)?,
+        wrap_pyfunction!(slide::scslide_landmark_counts, m)?,
+        wrap_pyfunction!(slide::scslide_diffusion_map, m)?,
         wrap_pyfunction!(trees::sc_bonsai, m)?,
         wrap_pyfunction!(trees::mc_bonsai, m)?,
         wrap_pyfunction!(trees::bonsai_layout, m)?,
+        wrap_pyfunction!(cnv::sc_infer_cnv, m)?,
         wrap_pyfunction!(pathways::module_scores, m)?,
         wrap_pyfunction!(pathways::aucell, m)?,
         wrap_pyfunction!(pathways::mc_aucell, m)?,
@@ -218,6 +224,7 @@ fn _bixverse(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(atac::atac_genome_tiles, m)?,
         wrap_pyfunction!(atac::atac_reduce_regions, m)?,
         wrap_pyfunction!(atac::atac_tss_positions, m)?,
+        wrap_pyfunction!(atac::gtf_gene_loci, m)?,
         wrap_pyfunction!(atac::atac_gene_activity_regions, m)?,
         wrap_pyfunction!(atac::atac_tenx_peaks_to_store, m)?,
         wrap_pyfunction!(atac::atac_fragments_to_store, m)?,

@@ -1510,10 +1510,10 @@ mod tests {
     /// ### Returns
     ///
     /// `(values, indices, indptr)`.
-    fn dense_to_csr(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+    fn dense_to_csr(a: &[f32], n: usize, m: usize) -> (Vec<f32>, Vec<u32>, Vec<u64>) {
         let mut values = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for i in 0..n {
             for j in 0..m {
                 let v = a[i * m + j];
@@ -1522,7 +1522,7 @@ mod tests {
                     indices.push(j as u32);
                 }
             }
-            indptr.push(values.len() as u32);
+            indptr.push(values.len() as u64);
         }
         (values, indices, indptr)
     }

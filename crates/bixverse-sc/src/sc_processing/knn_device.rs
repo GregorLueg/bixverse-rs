@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Deserializer, de::Error as _};
 
+use crate::sc_processing::knn::pipnn_params;
+
 ///////////////
 // Constants //
 ///////////////
@@ -43,6 +45,9 @@ pub enum KnnSearchGpu {
     /// topped up exactly. A cross-query falls back to
     /// [`KnnSearchGpu::CagraGpu`], since a graph-only build cannot answer it.
     NNDescentGraphGpu,
+    /// PiPNN. The graph is built on the CPU and beam searched on the device,
+    /// self-query included. Lower peak memory than the NN-Descent builds.
+    PipnnGpu,
 }
 
 /// Parse a device kNN method from a string.
@@ -50,7 +55,8 @@ pub enum KnnSearchGpu {
 /// ### Params
 ///
 /// * `s` - Method name, case-insensitive. `"exhaustive"`, `"ivf"`,
-///   `"nndescent"` or `"cagra"`, each also accepted with a `_gpu` suffix.
+///   `"nndescent"`, `"cagra"` or `"pipnn"`, each also accepted with a `_gpu`
+///   suffix.
 ///
 /// ### Returns
 ///
@@ -61,6 +67,7 @@ pub fn parse_knn_method_gpu(s: &str) -> Option<KnnSearchGpu> {
         "ivf" | "ivf_gpu" => Some(KnnSearchGpu::IvfGpu),
         "nndescent" | "nndescent_gpu" => Some(KnnSearchGpu::NNDescentGraphGpu),
         "cagra" | "cagra_gpu" => Some(KnnSearchGpu::CagraGpu),
+        "pipnn" | "pipnn_gpu" => Some(KnnSearchGpu::PipnnGpu),
         _ => None,
     }
 }
@@ -79,8 +86,8 @@ pub fn de_knn_method_gpu<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::E
     match parse_knn_method_gpu(&s) {
         Some(_) => Ok(s),
         None => Err(D::Error::custom(format!(
-            "knn_method must be one of 'exhaustive', 'ivf', 'nndescent' or 'cagra', \
-             got '{s}'"
+            "knn_method must be one of 'exhaustive', 'ivf', 'nndescent', 'cagra' or \
+             'pipnn', got '{s}'"
         ))),
     }
 }
@@ -123,7 +130,7 @@ pub fn de_ann_dist_gpu<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Err
 #[serde(default)]
 pub struct KnnParamsGpu {
     /// Which device method to use. One of `"exhaustive"`, `"ivf"`,
-    /// `"nndescent"` or `"cagra"`.
+    /// `"nndescent"`, `"cagra"` or `"pipnn"`.
     #[serde(deserialize_with = "de_knn_method_gpu")]
     pub knn_method: String,
     /// Distance metric. One of `"euclidean"` or `"cosine"`. Manhattan is not
@@ -153,13 +160,16 @@ pub struct KnnParamsGpu {
     /// NNDescent and CAGRA: 2-hop refinement sweeps after the descent
     /// loop. Buys graph quality at a linear cost. Defaults to `0` upstream.
     pub refine_knn: Option<usize>,
-    /// CAGRA: beam width during querying. Auto-determined if `None`.
+    /// PiPNN: maximum out-degree of the graph. `None` uses the
+    /// `ann-search-rs` default.
+    pub pipnn_r: Option<usize>,
+    /// CAGRA and PiPNN: beam width during querying. Auto-determined if `None`.
     pub beam_width: Option<usize>,
-    /// CAGRA: beam search iterations during querying. Auto-determined if
-    /// `None`.
+    /// CAGRA and PiPNN: beam search iterations during querying.
+    /// Auto-determined if `None`.
     pub max_beam_iters: Option<usize>,
-    /// CAGRA: number of entry points during querying. Auto-determined if
-    /// `None`.
+    /// CAGRA and PiPNN: number of entry points during querying.
+    /// Auto-determined if `None`.
     pub n_entry_points: Option<usize>,
 }
 
@@ -182,6 +192,7 @@ impl KnnParamsGpu {
             delta: 0.001,
             rho: None,
             refine_knn: None,
+            pipnn_r: None,
             beam_width: None,
             max_beam_iters: None,
             n_entry_points: None,
@@ -204,7 +215,7 @@ impl Default for KnnParamsGpu {
 // Helpers //
 /////////////
 
-/// Beam parameters for a CAGRA query, with the beam scaled to `k`.
+/// Beam parameters for a CAGRA or PiPNN query, with the beam scaled to `k`.
 ///
 /// Handing explicit params to the query suppresses the crate's own k-scaled
 /// fallback, so the beam has to be backfilled here or the raw beam width of
@@ -214,7 +225,8 @@ impl Default for KnnParamsGpu {
 /// ### Params
 ///
 /// * `params` - The [`KnnParamsGpu`] for this run. Any beam field the caller
-///   pinned wins over the scaled value.
+///   pinned wins over the scaled value. The graph degree the beam scales with
+///   is `pipnn_r` for PiPNN and `graph_k` otherwise.
 /// * `k_query` - Number of neighbours asked of the index, self included.
 ///
 /// ### Returns
@@ -224,7 +236,10 @@ pub fn cagra_beam(
     params: &KnnParamsGpu,
     k_query: usize,
 ) -> (Option<usize>, Option<usize>, Option<usize>) {
-    let k_graph = params.graph_k.unwrap_or(CAGRA_DEFAULT_DEGREE);
+    let k_graph = match parse_knn_method_gpu(&params.knn_method) {
+        Some(KnnSearchGpu::PipnnGpu) => pipnn_params(params.pipnn_r).r,
+        _ => params.graph_k.unwrap_or(CAGRA_DEFAULT_DEGREE),
+    };
     let scaled_bw = k_query.max(k_graph).max(CAGRA_MIN_BEAM_WIDTH) * 2;
 
     (
@@ -232,4 +247,40 @@ pub fn cagra_beam(
         params.max_beam_iters.or(Some(scaled_bw * 3)),
         params.n_entry_points,
     )
+}
+
+///////////
+// Tests //
+///////////
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The beam scales with the graph degree of the method: `pipnn_r` for
+    /// PiPNN, `graph_k` for CAGRA. A pinned beam wins.
+    #[test]
+    fn test_cagra_beam_scales_with_the_graph_degree() {
+        let cagra = KnnParamsGpu {
+            knn_method: "cagra".into(),
+            graph_k: Some(40),
+            ..KnnParamsGpu::default()
+        };
+        let pipnn = KnnParamsGpu {
+            knn_method: "pipnn".into(),
+            pipnn_r: Some(48),
+            graph_k: Some(40),
+            ..KnnParamsGpu::default()
+        };
+        assert_eq!(cagra_beam(&cagra, 16).0, Some(80));
+        assert_eq!(cagra_beam(&pipnn, 16).0, Some(96));
+        assert_eq!(cagra_beam(&pipnn, 16).1, Some(96 * 3));
+        // k above the degree takes over
+        assert_eq!(cagra_beam(&pipnn, 60).0, Some(120));
+        let pinned = KnnParamsGpu {
+            beam_width: Some(7),
+            ..pipnn
+        };
+        assert_eq!(cagra_beam(&pinned, 16).0, Some(7));
+    }
 }

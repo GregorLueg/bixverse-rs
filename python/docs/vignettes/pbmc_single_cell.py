@@ -219,7 +219,7 @@ sc.obs(filtered=True).head()
 # ### Dimensionality reduction
 #
 # UMAP and t-SNE, both from
-# [manifolds-rs](https://github.com/GregorLueg/manifolds-rs) (the `embed`
+# [manifolds-rs](https://github.com/bixverse/manifolds-rs) (the `embed`
 # extra).
 
 # %%

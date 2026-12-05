@@ -251,7 +251,7 @@ pub fn mc_dialogue<'py>(
     py: Python<'py>,
     data: PyReadonlyArray1<'py, f32>,
     indices: PyReadonlyArray1<'py, u32>,
-    indptr: PyReadonlyArray1<'py, u32>,
+    indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     cell_type_indices: Vec<PyReadonlyArray1<'py, u32>>,
     features: Vec<PyReadonlyArray2<'py, f64>>,

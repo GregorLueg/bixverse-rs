@@ -148,7 +148,7 @@ mod pairwise_cor_tests {
         let n_cells = columns[0].len();
         let mut data_2: Vec<f32> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        let mut indptr: Vec<u32> = vec![0];
+        let mut indptr: Vec<u64> = vec![0];
         for col in columns {
             assert_eq!(col.len(), n_cells);
             for (i, &v) in col.iter().enumerate() {
@@ -157,7 +157,7 @@ mod pairwise_cor_tests {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(data_2.len() as u32);
+            indptr.push(data_2.len() as u64);
         }
         let data: Vec<u32> = data_2.iter().map(|&v| (v * 100.0) as u32).collect();
         CompressedSparseData2::new_csc(

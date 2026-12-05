@@ -653,7 +653,7 @@ mod tests {
         // CSC over genes: gene 0 has cells 0,1,3,5; gene 1 has 2,4; gene 2 has
         // all six; gene 3 is empty.
         let indices: Vec<u32> = vec![0, 1, 3, 5, 2, 4, 0, 1, 2, 3, 4, 5];
-        let indptr: Vec<u32> = vec![0, 4, 6, 12, 12];
+        let indptr: Vec<u64> = vec![0, 4, 6, 12, 12];
         CompressedSparseData2::new_csc(&raw, &indices, &indptr, Some(&norm), (6, 4))
     }
 

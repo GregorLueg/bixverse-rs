@@ -35,6 +35,7 @@ impl From<SparseErrors> for CoreErrors {
                 expected,
                 got,
             },
+            SparseErrors::IndptrExceedsU32 { nnz } => CoreErrors::IndptrExceedsU32 { nnz },
             SparseErrors::ShapeMismatchSparse => CoreErrors::ShapeMismatchSparse,
             SparseErrors::SparseMatrixMustBeCsr => CoreErrors::SparseMatrixMustBeCsr,
             SparseErrors::SparseMatrixIsolatedRow { row, row_sum } => {
@@ -318,6 +319,17 @@ pub enum CoreErrors {
         expected: usize,
         /// The value actually found
         got: usize,
+    },
+
+    /// The matrix stores more values than a `u32` offset can address, so it
+    /// cannot be handed to a consumer that only takes `u32` offsets.
+    #[error(
+        "The sparse matrix stores {nnz} values, more than a u32 indptr can address ({}); process it in batches",
+        u32::MAX
+    )]
+    IndptrExceedsU32 {
+        /// Number of stored values
+        nnz: u64,
     },
 
     /// Error if there is a dimension mismatch in terms of the two matrices

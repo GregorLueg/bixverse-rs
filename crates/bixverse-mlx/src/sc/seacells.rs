@@ -220,8 +220,9 @@ fn to_i32(x: usize) -> Result<i32, MlxErrors> {
 /// exceeds the MLX index range.
 fn upload_csr(csr: &CompressedSparseData2<f32>) -> Result<(Array, Array, Array), MlxErrors> {
     let nnz = to_i32(csr.indices.len())?;
+    let indptr = indptr_to_u32(&csr.indptr).map_err(CoreErrors::from)?;
     Ok((
-        Array::from_u32(&csr.indptr, &[to_i32(csr.indptr.len())?]),
+        Array::from_u32(&indptr, &[to_i32(indptr.len())?]),
         Array::from_u32(&csr.indices, &[nnz]),
         Array::from_f32(&csr.data, &[nnz]),
     ))
@@ -576,7 +577,7 @@ mod tests {
     ///
     /// The CSR.
     fn to_csr(dense: &[f32], rows: usize, cols: usize) -> CompressedSparseData2<f32> {
-        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u32]);
+        let (mut data, mut indices, mut indptr) = (Vec::new(), Vec::new(), vec![0u64]);
         for r in 0..rows {
             for c in 0..cols {
                 let v = dense[r * cols + c];
@@ -585,7 +586,7 @@ mod tests {
                     indices.push(c as u32);
                 }
             }
-            indptr.push(indices.len() as u32);
+            indptr.push(indices.len() as u64);
         }
         CompressedSparseData2::new_csr(&data, &indices, &indptr, None, (rows, cols))
     }

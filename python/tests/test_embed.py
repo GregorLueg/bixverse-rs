@@ -159,6 +159,23 @@ def test_umap_sgd_parallel_runs(sc):
     assert np.isfinite(got).all()
 
 
+def test_pipnn_search_reaches_manifolds(sc):
+    """`ann="pipnn"` changes the search: at the same seed the default search
+    reproduces itself and PiPNN gives a different layout."""
+    base = embed.umap_defaults().set_params(n_epochs=50)
+    for slot in ("umap_default_a", "umap_default_b"):
+        embed.umap(sc, slot_name=slot, use_knn=False, params=base)
+    embed.umap(
+        sc, slot_name="umap_pipnn", use_knn=False, params=base.set_params(ann="pipnn")
+    )
+    got = sc.cache.embeddings["umap_pipnn"]
+    assert got.shape == (sc.n_cells, 2)
+    assert np.isfinite(got).all()
+    a, b = sc.cache.embeddings["umap_default_a"], sc.cache.embeddings["umap_default_b"]
+    np.testing.assert_array_equal(a, b)
+    assert not np.array_equal(got, a)
+
+
 def test_phate_searches_afresh_by_default(sc):
     embed.phate(sc)
     assert sc.cache.embeddings["phate"].shape == (sc.n_cells, 2)
