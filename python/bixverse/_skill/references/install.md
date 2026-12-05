@@ -53,7 +53,7 @@ a wheel. Requirements:
   through the `hdf5-metno-src` crate, which drives CMake.
 
 ```bash
-git clone https://github.com/GregorLueg/bixverse-rs
+git clone https://github.com/bixverse/bixverse-rs
 cd bixverse-rs/python
 uv sync --group dev
 uv run maturin develop --release
@@ -69,12 +69,12 @@ A direct git install goes through the same maturin build. As a uv project
 dependency, pin the branch and let `uv.lock` record the commit:
 
 ```bash
-uv pip install "bixverse @ git+https://github.com/GregorLueg/bixverse-rs#subdirectory=python"
+uv pip install "bixverse @ git+https://github.com/bixverse/bixverse-rs#subdirectory=python"
 ```
 
 ```toml
 [tool.uv.sources]
-bixverse = { git = "https://github.com/GregorLueg/bixverse-rs", branch = "main", subdirectory = "python" }
+bixverse = { git = "https://github.com/bixverse/bixverse-rs", branch = "main", subdirectory = "python" }
 ```
 
 Python extras cannot switch Rust features, so every wheel carries all of them:

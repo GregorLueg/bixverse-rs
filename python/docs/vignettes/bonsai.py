@@ -19,8 +19,8 @@
 # which turns raw UMI counts into posterior log fold changes with error bars,
 # gene by gene. `bv.trees.bonsai()` runs both: counts from disk, Sanity, Bonsai,
 # layout. Both are Rust ports under the hood,
-# [`sanity-sc-rs`](https://github.com/GregorLueg/sanity-sc-rs) and
-# [`bonsai-rs`](https://github.com/GregorLueg/bonsai-rs).
+# [`sanity-sc-rs`](https://github.com/bixverse/sanity-sc-rs) and
+# [`bonsai-rs`](https://github.com/bixverse/bonsai-rs).
 #
 # We use the PBMC3k data here. If you have not worked through the
 # [PBMC vignette](pbmc_single_cell.ipynb), do that first; the preprocessing

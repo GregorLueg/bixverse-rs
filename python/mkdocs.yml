@@ -1,8 +1,8 @@
 site_name: bixverse
 site_description: A single cell suite for Python with the numerics in Rust, plus a minibatch loader, scVI and a GPU wheel.
-site_url: https://gregorlueg.github.io/bixverse-rs/
-repo_url: https://github.com/GregorLueg/bixverse-rs
-repo_name: GregorLueg/bixverse-rs
+site_url: https://bixverse.github.io/bixverse-rs/
+repo_url: https://github.com/bixverse/bixverse-rs
+repo_name: bixverse/bixverse-rs
 edit_uri: edit/main/python/docs/
 copyright: MIT licensed
 

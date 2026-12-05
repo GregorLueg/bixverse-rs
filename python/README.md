@@ -1,17 +1,17 @@
 [![PyPI](https://img.shields.io/pypi/v/bixverse.svg)](https://pypi.org/project/bixverse/)
-[![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://gregorlueg.github.io/bixverse-rs/)
-[![CI](https://github.com/GregorLueg/bixverse-rs/actions/workflows/python-test.yml/badge.svg)](https://github.com/GregorLueg/bixverse-rs/actions/workflows/python-test.yml)
+[![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://bixverse.github.io/bixverse-rs/)
+[![CI](https://github.com/bixverse/bixverse-rs/actions/workflows/python-test.yml/badge.svg)](https://github.com/bixverse/bixverse-rs/actions/workflows/python-test.yml)
 
 # bixverse
 
 A single cell suite for Python, with the numerics in Rust
-([`bixverse-rs`](https://github.com/GregorLueg/bixverse-rs)).
+([`bixverse-rs`](https://github.com/bixverse/bixverse-rs)).
 
 It works on the store, not in memory, so it scales past what fits in RAM. On top
 sit a minibatch loader and a barebone scVI that train straight off that store,
 and a separate wheel with GPU twins of the expensive methods.
 
-Docs, API reference and 25 vignettes: <https://gregorlueg.github.io/bixverse-rs/>
+Docs, API reference and 25 vignettes: <https://bixverse.github.io/bixverse-rs/>
 
 ## Install
 
@@ -172,7 +172,7 @@ fit = bvnn.train_scvi(reader, cells, hvg, batch, backend="torch")
 latent = bvnn.scvi_latent(fit, reader, cells, batch)
 ```
 
-The docs have the [validation against scvi-tools](https://gregorlueg.github.io/bixverse-rs/scvi/).
+The docs have the [validation against scvi-tools](https://bixverse.github.io/bixverse-rs/scvi/).
 
 ## Agent skill
 

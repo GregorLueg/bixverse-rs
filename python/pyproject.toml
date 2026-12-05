@@ -27,8 +27,8 @@ classifiers = [
 bixverse = "bixverse._cli:main"
 
 [project.urls]
-Repository = "https://github.com/GregorLueg/bixverse-rs"
-Changelog = "https://github.com/GregorLueg/bixverse-rs/blob/main/python/CHANGELOG.md"
+Repository = "https://github.com/bixverse/bixverse-rs"
+Changelog = "https://github.com/bixverse/bixverse-rs/blob/main/python/CHANGELOG.md"
 
 [project.optional-dependencies]
 # The `scipy_csr` exports (batches, `CsrMatrix`, `SingleCells`), nothing else.

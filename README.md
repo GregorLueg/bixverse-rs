@@ -1,4 +1,4 @@
-[![CI](https://github.com/GregorLueg/bixverse-rs/actions/workflows/test.yml/badge.svg)](https://github.com/GregorLueg/bixverse-rs/actions/workflows/test.yml)
+[![CI](https://github.com/bixverse/bixverse-rs/actions/workflows/test.yml/badge.svg)](https://github.com/bixverse/bixverse-rs/actions/workflows/test.yml)
 [![Crates.io Version](https://img.shields.io/crates/v/bixverse-rs.svg)](https://crates.io/crates/bixverse-rs)
 [![PyPI](https://img.shields.io/pypi/v/bixverse.svg)](https://pypi.org/project/bixverse/)
 [![docs.rs](https://img.shields.io/docsrs/bixverse-rs)](https://docs.rs/bixverse-rs)
@@ -173,14 +173,14 @@ crate is equally usable from a pure Rust binary or behind a PyO3 layer.
 
 ## Using it from Python
 
-The [`bixverse`](https://github.com/GregorLueg/bixverse-rs/tree/main/python)
+The [`bixverse`](https://github.com/bixverse/bixverse-rs/tree/main/python)
 Python package has about 70% of what the R package does, with the single cell
 suite as the bulk of it, plus single cell ATAC. It uses PyO3 and maturin, built
 on `bixverse-core`, `bixverse-methods`, `bixverse-sc`, `bixverse-sc-data`,
 `bixverse-sc-export` and `bixverse-atac`. No R install needed. It opens the same
 experiment directories as R, so a directory written on one side opens on the
 other. The
-[`bixverse-gpu`](https://github.com/GregorLueg/bixverse-rs/tree/main/python/gpu)
+[`bixverse-gpu`](https://github.com/bixverse/bixverse-rs/tree/main/python/gpu)
 wheel adds GPU twins on `bixverse-gpu` and `bixverse-sc-gpu`. On top sit a
 minibatch loader and scVI on torch, MLX or JAX, trained straight off the store.
 
@@ -192,11 +192,11 @@ uv pip install "bixverse[torch]"         # scVI on torch; also [mlx], [jax]
 ```
 
 What's in each module is in the
-[Python README](https://github.com/GregorLueg/bixverse-rs/blob/main/python/README.md),
+[Python README](https://github.com/bixverse/bixverse-rs/blob/main/python/README.md),
 with docs and 25 vignettes
-[here](https://gregorlueg.github.io/bixverse-rs/). The Python package is
+[here](https://bixverse.github.io/bixverse-rs/). The Python package is
 versioned on its own line, see its
-[changelog](https://github.com/GregorLueg/bixverse-rs/blob/main/python/CHANGELOG.md).
+[changelog](https://github.com/bixverse/bixverse-rs/blob/main/python/CHANGELOG.md).
 
 ## Roadmap
 
@@ -243,7 +243,7 @@ versioned on its own line, see its
 ## Updates
 
 Updates on what's happening in this crate can be found
-[here](https://github.com/GregorLueg/bixverse-rs/blob/main/CHANGELOG.md)
+[here](https://github.com/bixverse/bixverse-rs/blob/main/CHANGELOG.md)
 
 ## Licence
 
@@ -268,3 +268,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+<p align="center">
+  <a href="https://github.com/bixverse">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bixverse/.github/main/profile/assets/bixverse-dark.png">
+      <img alt="Part of bixverse" src="https://raw.githubusercontent.com/bixverse/.github/main/profile/assets/bixverse-light.png" width="240">
+    </picture>
+  </a>
+</p>

@@ -39,7 +39,7 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/GregorLueg/bixverse-rs"
+Repository = "https://github.com/bixverse/bixverse-rs"
 
 [tool.uv.sources]
 bixverse = { workspace = true }

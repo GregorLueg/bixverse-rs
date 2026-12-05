@@ -296,7 +296,7 @@ df.head()
 # ## Other 2D embeddings
 #
 # UMAP is not the only game in town. All the 2D embeddings come from
-# [manifolds-rs](https://github.com/GregorLueg/manifolds-rs) and land in the
+# [manifolds-rs](https://github.com/bixverse/manifolds-rs) and land in the
 # same object, so `embedding_plot()` works on every one of them.
 #
 # ### Density-preserving embeddings

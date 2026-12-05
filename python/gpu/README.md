@@ -1,6 +1,6 @@
 # bixverse-gpu
 
-GPU twins of the [bixverse](https://github.com/GregorLueg/bixverse-rs) single
+GPU twins of the [bixverse](https://github.com/bixverse/bixverse-rs) single
 cell methods, on wgpu, in Rust. Import it as `bixverse_gpu`.
 
 ## Install
