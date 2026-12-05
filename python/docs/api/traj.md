@@ -53,5 +53,7 @@ Worked through in [Sample-level trajectories](../vignettes/sample_trajectories.i
       members:
         - run_scslide
         - ScSlideRes
+        - scslide_landmark_counts
+        - ScSlideCountsRes
         - sample_diffusion_map
         - SampleDiffusionRes

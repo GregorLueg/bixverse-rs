@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import bixverse as bv
-from bixverse import _bixverse, pp, traj
+from bixverse import pp, traj
 from bixverse._core.scslide import _phenotype_matrix
 from bixverse.params import MinQualityParams, SyntheticDataParams, to_rust
 
@@ -115,25 +115,36 @@ def test_scslide_refuses_phenotype_varying_within_sample(sc):
 
 
 def test_landmark_counts_reproduces_run(sc, res):
-    """The custom-embedding entry point on the run's own embeddings gives the
-    run's counts back."""
-    pca = np.ascontiguousarray(sc.cache.pca_factors, dtype=np.float32)
-    pos = {c: i for i, c in enumerate(res.cell_ids)}
-    landmarks = np.array([pos[c] for c in res.landmark_ids], dtype=np.uint32)
-    donors = np.array(
-        [res.samples.index(s) for s in sc.obs(filtered=True)["sample_id"].to_list()],
-        dtype=np.uint32,
+    """The run's own embeddings and landmarks give the run's counts back."""
+    out = traj.scslide_landmark_counts(
+        sc,
+        "sample_id",
+        res.landmark_ids,
+        embd_two=res.pls_embedding,
+        scslide_params=PARAMS,
     )
-    out = _bixverse.scslide_landmark_counts(
-        pca,
-        np.ascontiguousarray(res.pls_embedding),
-        landmarks,
-        donors,
-        N_SAMPLES,
-        to_rust(PARAMS),
-        42,
-    )
-    np.testing.assert_array_equal(out["counts"], res.counts)
+    np.testing.assert_array_equal(out.counts, res.counts)
+    np.testing.assert_array_equal(out.cell_landmarks, res.cell_landmarks)
+    np.testing.assert_array_equal(out.landmark_ids, res.landmark_ids)
+    assert out.samples == res.samples
+    assert out.params["embd_one"] == "pca" and out.params["embd_two"] == "array"
+    dm = traj.sample_diffusion_map(out, dm_params=traj.SampleDmParams(n_dcs=3, k=4))
+    assert dm.dcs.columns == ["sample", "DC_1", "DC_2", "DC_3"]
+
+
+def test_landmark_counts_guards(sc, res):
+    kw = {"embd_two": res.pls_embedding, "scslide_params": PARAMS}
+    ids = list(res.landmark_ids)
+    with pytest.raises(ValueError, match="not kept cells"):
+        traj.scslide_landmark_counts(sc, "sample_id", [*ids[:-1], "nope"], **kw)
+    with pytest.raises(ValueError, match="repeats"):
+        traj.scslide_landmark_counts(sc, "sample_id", [*ids[:-1], ids[0]], **kw)
+    with pytest.raises(ValueError, match="one row per kept cell"):
+        traj.scslide_landmark_counts(
+            sc, "sample_id", ids, embd_two=res.pls_embedding[:-1], scslide_params=PARAMS
+        )
+    with pytest.raises(ValueError, match="no embedding"):
+        traj.scslide_landmark_counts(sc, "sample_id", ids, embd_one="harmony", **kw)
 
 
 def test_sample_diffusion_map(res):

@@ -336,6 +336,7 @@ Palantir pseudotime, PAGA, gene trends and scSLIDE sample trajectories.
 - `PalantirRes`: A Palantir run.
 - `SampleDiffusionRes`: Sample coordinates from scSLIDE's landmark densities.
 - `SampleDmParams`: Wrapper function for the sample diffusion map parameters
+- `ScSlideCountsRes`: Landmark densities from embeddings you supplied.
 - `ScSlideParams`: Wrapper function for the scSLIDE parameters
 - `ScSlideRes`: Landmark densities of scSLIDE.
 - `run_gene_trends`: Gene trends over the Palantir pseudotime.
@@ -343,6 +344,7 @@ Palantir pseudotime, PAGA, gene trends and scSLIDE sample trajectories.
 - `run_palantir`: Palantir trajectory inference over the cached kNN graph.
 - `run_scslide`: Landmark x sample densities, scSLIDE's first half.
 - `sample_diffusion_map`: Sample coordinates from the landmark densities, scSLIDE's second half.
+- `scslide_landmark_counts`: Landmark x sample densities from two embeddings you already have.
 
 ## bv.trees
 

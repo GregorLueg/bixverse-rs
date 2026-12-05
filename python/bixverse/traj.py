@@ -13,7 +13,10 @@ whose components can go into `bv.de` as covariates. It wants a sample-level
 phenotype, HVGs and a PCA, and twenty or more samples to be worth running. The
 PLS is fitted against the phenotype, so set `ScSlideParams(n_folds=5)` to
 cross-fit it before reading anything into a component that tracks the
-phenotype itself. Both return frozen results and write nothing.
+phenotype itself. Have your own embeddings (a reference mapping, Harmony, a
+PLS fitted elsewhere)? `scslide_landmark_counts` does the counting alone over
+any two of them, and its result goes into `sample_diffusion_map` the same way.
+All three return frozen results and write nothing.
 
 **What lands where.** Nothing. All three take a `SingleCells`,
 `SingleCellsSubset` or `MetaCells`, read the cached kNN graph (and obs, for
@@ -53,9 +56,11 @@ row and column per cluster.
 
 from bixverse._core.scslide import (
     SampleDiffusionRes,
+    ScSlideCountsRes,
     ScSlideRes,
     run_scslide,
     sample_diffusion_map,
+    scslide_landmark_counts,
 )
 from bixverse._core.traj import (
     GeneTrendsRes,
@@ -73,6 +78,7 @@ __all__ = [
     "PalantirRes",
     "SampleDiffusionRes",
     "SampleDmParams",
+    "ScSlideCountsRes",
     "ScSlideParams",
     "ScSlideRes",
     "run_gene_trends",
@@ -80,4 +86,5 @@ __all__ = [
     "run_palantir",
     "run_scslide",
     "sample_diffusion_map",
+    "scslide_landmark_counts",
 ]

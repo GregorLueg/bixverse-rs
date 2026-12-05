@@ -479,6 +479,11 @@ dm.dcs  # sample, phenotype columns, DC_1 ... DC_10
   scaled per landmark as Seurat's `ScaleData` does (clip at `scale_max`).
   Components agree with Seurat's destiny run up to sign and scale, not exactly
   (cosine distance, adaptive `k`-neighbour kernel).
+- Own embeddings (Azimuth-style reference mapping, Harmony, a PLS fitted
+  elsewhere): `bv.traj.scslide_landmark_counts(sc, "donor", landmark_ids,
+  embd_one="harmony", embd_two=array)` does only the WNN and the counting.
+  Embeddings are cached names or `(kept cells, d)` arrays; landmarks are cell
+  ids. Its result goes into `sample_diffusion_map` as well.
 - Trajectory DE: join `dm.dcs` onto the pseudobulk design and test the DC as a
   numeric covariate with `bv.de` (edgeR QL, not glmGamPoi).
 

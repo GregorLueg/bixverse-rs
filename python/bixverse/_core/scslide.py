@@ -3,7 +3,8 @@ over the samples.
 
 `run_scslide` sketches every sample, fits a PLS against a sample-level
 phenotype, picks landmark cells by leverage score and counts each cell against
-its nearest landmarks (WNN over the PCA and the PLS). `sample_diffusion_map`
+its nearest landmarks (WNN over the PCA and the PLS). `scslide_landmark_counts`
+does the counting alone over two embeddings you supply. `sample_diffusion_map`
 turns the landmark x sample counts into sample coordinates.
 
     >>> res = run_scslide(sc, "donor", "disease", cell_type_col="cell_type")
@@ -82,6 +83,40 @@ class ScSlideRes:
             n_samples=len(self.samples),
             n_cells=len(self.cell_ids),
             n_folds=len(self.pls_genes),
+        )
+
+
+@beartype
+@dataclass(frozen=True, repr=False)
+class ScSlideCountsRes:
+    """Landmark densities from embeddings you supplied.
+
+    Attributes:
+        counts: `(n_landmarks, n_samples)` cells per landmark and sample.
+            Landmark cells are not counted.
+        samples: Sample names, the columns of `counts`.
+        sample_meta: One row per sample, the `sample` column only.
+        landmark_ids: Cell id of each landmark, the rows of `counts`.
+        cell_ids: The kept cells, in `cells_to_keep` order.
+        cell_landmarks: `(n_cells, k_count)` landmarks each cell was counted
+            against, 0-based rows of `counts`, best first.
+        params: The parameters, plus `embd_one` and `embd_two`.
+    """
+
+    counts: np.ndarray
+    samples: tuple[str, ...]
+    sample_meta: pl.DataFrame
+    landmark_ids: np.ndarray
+    cell_ids: np.ndarray
+    cell_landmarks: np.ndarray
+    params: dict[str, object]
+
+    def __repr__(self) -> str:
+        return compact_repr(
+            "ScSlideCountsRes",
+            n_landmarks=self.counts.shape[0],
+            n_samples=len(self.samples),
+            n_cells=len(self.cell_ids),
         )
 
 
@@ -259,8 +294,133 @@ def run_scslide(
 
 
 @beartype
+def _modality(
+    sc: ScOrScSubset, embd: str | np.ndarray, no_dims: int | None, arg: str
+) -> tuple[np.ndarray, str]:
+    """One WNN modality: a cached embedding by name, or an array over the kept
+    cells, with its label for the params.
+
+    Raises:
+        ValueError: If the embedding is missing or stale, or the array does
+            not have one row per kept cell.
+    """
+    if isinstance(embd, str):
+        _hard_state(sc, [embd])
+        cached = _embedding(sc, embd)
+        if cached is None:
+            raise ValueError(f"`{arg}`: no embedding '{embd}' found.")
+        return _first_dims(cached, no_dims), embd
+    if embd.ndim != 2 or embd.shape[0] != sc.n_cells:
+        raise ValueError(
+            f"`{arg}` needs one row per kept cell ({sc.n_cells}), got shape "
+            f"{embd.shape}."
+        )
+    return _first_dims(embd, no_dims), "array"
+
+
+@beartype
+def scslide_landmark_counts(
+    sc: ScOrScSubset,
+    sample_col: str,
+    landmarks: Sequence[str] | np.ndarray,
+    *,
+    embd_two: str | np.ndarray,
+    embd_one: str | np.ndarray = "pca",
+    no_embd_one: int | None = None,
+    no_embd_two: int | None = None,
+    scslide_params: ScSlideParams | None = None,
+    seed: int = 42,
+) -> ScSlideCountsRes:
+    """Landmark x sample densities from two embeddings you already have.
+
+    The counting step of `run_scslide` on its own: a fixed-weight WNN from
+    every kept cell to the landmarks over the two embeddings, then each
+    non-landmark cell counted against its `k_count` nearest landmarks. No
+    sketch, PLS or landmark sampling, so it takes a reference-mapped space, an
+    integrated space or a PLS fitted elsewhere (Seurat's `FindmmNN` plus
+    `GenerateSampleObject`). Feed the result to `sample_diffusion_map`.
+
+    Args:
+        sc: The experiment.
+        sample_col: obs column with the sample (donor) per cell.
+        landmarks: Cell ids of the landmarks, kept cells, no duplicates;
+            `run_scslide(...).landmark_ids` for instance.
+        embd_two: Second modality: a cached embedding by name or a
+            `(n_cells, d)` array over the kept cells, in `cells_to_keep`
+            order.
+        embd_one: First modality, as `embd_two`.
+        no_embd_one: Leading dimensions of `embd_one` to use. `None` for all.
+        no_embd_two: Leading dimensions of `embd_two` to use. `None` for all.
+        scslide_params: The parameters; only `wnn_k`, `knn_range`, `sigma_k`,
+            `modality_weights`, `k_count` and `knn_method` are read. `None`
+            uses the defaults.
+        seed: Seed.
+
+    Returns:
+        The `ScSlideCountsRes`.
+
+    Raises:
+        ValueError: If an embedding is missing, stale or of the wrong length,
+            a landmark is not a kept cell or repeats, or a kept cell lacks a
+            sample.
+        BixverseError: If there are fewer landmarks than `k_count`.
+
+    References:
+        Jiang, et al., Cell, 2026.
+
+    Examples:
+        >>> res = bv.traj.run_scslide(sc, "donor", "disease")
+        >>> refit = bv.traj.scslide_landmark_counts(
+        ...     sc, "donor", res.landmark_ids, embd_one="harmony",
+        ...     embd_two=res.pls_embedding,
+        ... )
+        >>> dm = bv.traj.sample_diffusion_map(refit)
+    """
+    params = scslide_params or ScSlideParams()
+    one, label_one = _modality(sc, embd_one, no_embd_one, "embd_one")
+    two, label_two = _modality(sc, embd_two, no_embd_two, "embd_two")
+
+    cell_ids = sc.cell_ids(sc.cells_to_keep)
+    landmark_ids = [str(c) for c in landmarks]
+    pos = {c: i for i, c in enumerate(cell_ids.tolist())}
+    missing = [c for c in landmark_ids if c not in pos]
+    if missing:
+        raise ValueError(
+            f"`landmarks`: {len(missing)} cell(s) are not kept cells, e.g. "
+            f"'{missing[0]}'."
+        )
+    if len(set(landmark_ids)) != len(landmark_ids):
+        raise ValueError("`landmarks` repeats a cell.")
+
+    obs = _obs_aligned(sc, [sample_col])
+    if sample_col not in obs.columns:
+        raise ValueError(f"Column '{sample_col}' not found in the obs table.")
+    donors, samples = _factor_codes(obs[sample_col].cast(pl.String), sample_col)
+
+    rows = np.asarray([pos[c] for c in landmark_ids], dtype=np.uint32)
+    out = _bixverse.scslide_landmark_counts(
+        one,
+        two,
+        rows,
+        np.ascontiguousarray(donors, dtype=np.uint32),
+        len(samples),
+        to_rust(params),
+        seed,
+    )
+    return ScSlideCountsRes(
+        counts=out["counts"],
+        samples=tuple(samples),
+        sample_meta=pl.DataFrame({"sample": samples}),
+        landmark_ids=cell_ids[rows],
+        cell_ids=cell_ids,
+        cell_landmarks=out["cell_landmarks"],
+        params={**to_rust(params), "embd_one": label_one, "embd_two": label_two},
+    )
+
+
+@beartype
 def sample_diffusion_map(
-    res: ScSlideRes,
+    res: ScSlideRes | ScSlideCountsRes,
     *,
     dm_params: SampleDmParams | None = None,
     seed: int = 42,
@@ -275,7 +435,7 @@ def sample_diffusion_map(
     up to sign and scale, not exactly.
 
     Args:
-        res: The `run_scslide` result.
+        res: The `run_scslide` or `scslide_landmark_counts` result.
         dm_params: The parameters. `None` uses the defaults; `k` is lowered to
             the number of samples minus one and `n_dcs` to the number of
             samples minus two when they do not fit, with a warning.

@@ -25,6 +25,7 @@ cross-queries (BBKNN, Symphony, fastMNN, Seurat anchors), `"cagra"` in
 
 - `bv.traj.run_scslide` and `bv.traj.sample_diffusion_map` (`ScSlideParams`,
   `SampleDmParams`, also in `bv.params`): scSLIDE sample-level trajectories.
+  `bv.traj.scslide_landmark_counts` counts over two embeddings you supply.
 - `bv.io.download_ahern_covid` and the sample trajectories vignette.
 - `knn_method="pipnn"` (CPU and `bixverse_gpu`), with `pipnn_r` and
   `pipnn_ef_search`; `bv.embed` and `bvg.embed` take `ann="pipnn"` /
