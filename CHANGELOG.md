@@ -21,11 +21,13 @@ unchanged, including the `"nndescent"` self-kNN.
 - `CompressedSparseData2::validate` refuses an `indptr` that does not start
   at 0.
 - `KnnParams::ef_budget` is now `epsilon: Option<f32>`, the NN-Descent query's
-  search bound relaxation (R list key `epsilon`), also on
-  `generate_knn_nndescent`.
+  search bound relaxation (R list key `epsilon`).
 - `KnnParams` gains `pipnn_r` and `pipnn_ef_search`, `KnnParamsGpu` gains
   `pipnn_r`, and `KnnSearch` / `KnnSearchGpu` gain a PiPNN variant.
 - `CellChunkIndex` is now `StoreChunkIndex`, since it indexes gene stores too.
+- `generate_knn_nndescent` is gone. `generate_knn_nndescent_graph` covers the
+  self-kNN; for the index plus self-query call `ann-search-rs`'s
+  `build_nndescent_index` and `query_nndescent_self` directly.
 
 ### Features
 

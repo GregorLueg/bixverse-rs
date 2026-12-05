@@ -157,9 +157,8 @@ pub struct KnnParams {
     /// walk stops once no candidate lies within the current kth distance
     /// relaxed by `epsilon`; higher values buy recall for time. `None` uses
     /// the `ann-search-rs` default. The `"nndescent"` self-kNN returns the
-    /// built graph without a query phase, so this acts on cross-queries
-    /// (BBKNN, Symphony, fastMNN, Seurat anchors) and on
-    /// [generate_knn_nndescent], which self-queries its index.
+    /// built graph without a query phase, so this acts on cross-queries only
+    /// (BBKNN, Symphony, fastMNN, Seurat anchors).
     pub epsilon: Option<f32>,
 
     /// HNSW: connections per given layer to use
@@ -686,84 +685,6 @@ pub fn generate_knn_ivf(
     Ok(res)
 }
 
-/// Get the kNN graph based on NN-Descent
-///
-/// This function generates the kNN graph based via an approximate nearest
-/// neighbour search based on the NN-Descent. The algorithm will use a
-/// neighbours of neighbours logic to identify the approximate nearest
-/// neighbours.
-///
-/// ### Params
-///
-/// * `mat` - Matrix in which rows represent the samples and columns the
-///   respective embeddings for that sample
-/// * `dist_metric` - The distance metric to use. One of `"euclidean"` or
-///   `"cosine"`.
-/// * `no_neighbours` - Number of neighbours for the KNN graph.
-/// * `diversify_prob` - How many of the edges in the index shall be diversified
-///   after index generation.
-/// * `epsilon` - Optional search bound relaxation of the self-query.
-/// * `delta` - Early stop criterium for the algorithm.
-/// * `seed` - Seed for the NN Descent algorithm
-/// * `validate_index` - Shall the index be validated with an exhaustive search.
-/// * `verbose` - Controls verbosity of the algorithm
-///
-/// ### Returns
-///
-/// The k-nearest neighbours based on the NNDescent algorithm. Function does not
-/// return self.
-#[allow(clippy::too_many_arguments)]
-pub fn generate_knn_nndescent(
-    mat: MatRef<f32>,
-    dist_metric: &str,
-    no_neighbours: usize,
-    diversify_prob: f32,
-    epsilon: Option<f32>,
-    delta: f32,
-    seed: usize,
-    validate_index: bool,
-    verbose: bool,
-) -> Result<Vec<Vec<usize>>, ScErrors> {
-    let (res, index) = build_and_query_knn(
-        no_neighbours,
-        verbose,
-        || {
-            build_nndescent_index(
-                mat,
-                dist_metric,
-                delta,
-                diversify_prob,
-                None,
-                None,
-                None,
-                None,
-                seed,
-                verbosity_from_flag(verbose),
-            )
-        },
-        |idx| {
-            query_nndescent_self(
-                idx,
-                no_neighbours + 1,
-                epsilon,
-                false,
-                verbosity_from_flag(verbose),
-            )
-        },
-        "NNDescent",
-    )?;
-
-    if validate_index && verbose {
-        let recall = index.validate_index(no_neighbours, seed, None)?;
-        println!(
-            "Recall of approximate nearest neighbours search in random subset: {:.2}",
-            recall
-        );
-    }
-
-    Ok(res)
-}
-
 /// Get the kNN graph based on an exhaustive search
 ///
 /// ### Params
@@ -931,8 +852,7 @@ pub fn generate_knn_kmknn(
 /// Get the kNN graph straight from NN-Descent
 ///
 /// Matrix in, graph out: no index is kept and no search runs, the graph the
-/// descent converges to is handed back as is. Seeding and descent match
-/// [`generate_knn_nndescent`], minus the beam search over the result.
+/// descent converges to is handed back as is.
 ///
 /// ### Params
 ///
